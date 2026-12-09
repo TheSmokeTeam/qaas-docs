@@ -19018,7 +19018,7 @@ catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
 
 The running transaction needs the internal Temporal frontend and a polling worker. Small payloads can stay entirely within Temporal. If you enable S3 offload, both client and worker also need the internal object-store endpoint. Other actions, reporters, hooks or logging sinks in your test may have their own destinations. The example below uses local reporting and disables remote log shipping.
 
-For the portable, framework-dependent deployment below, install the .NET 10 runtime for the host operating system and architecture. For a RID-specific or self-contained publish, also stage the SDK runtime and app-host packs for that target before restore. The `Temporalio` NuGet package carries a native bridge. Keep the native runtime assets with the published application. The test host does not need the Temporal CLI when it uses an existing service.
+For the portable, framework-dependent deployment below, install the .NET 10 runtime for the host operating system and architecture. For a RID-specific or self-contained publish, also stage the SDK runtime and app-host packs for that target before restore. The `Temporalio` NuGet package carries a native bridge. Keep the native runtime assets with the published application. On Linux, install it on a filesystem that permits executable mappings. If the loader reports `failed to map segment from shared object` for `libtemporalio_sdk_core_c_bridge.so`, check the deployment mount for `noexec` and move the publish directory to an approved application mount. The test host does not need the Temporal CLI when it uses an existing service.
 
 To **build from source** inside the air gap, stage the .NET 10 SDK and a local NuGet source first:
 
