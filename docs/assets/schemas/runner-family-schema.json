@@ -6817,8 +6817,7 @@
                     },
                     "Namespace": {
                       "type": "string",
-                      "description": "Temporal namespace containing the activity.",
-                      "default": "default"
+                      "description": "Temporal namespace containing the activity."
                     },
                     "TaskQueue": {
                       "type": "string",
@@ -6882,7 +6881,8 @@
                         "Region": {
                           "type": "string",
                           "description": "AWS signing region for this endpoint.",
-                          "default": "us-east-1"
+                          "default": "us-east-1",
+                          "pattern": "^\\S+$"
                         }
                       }
                     }
