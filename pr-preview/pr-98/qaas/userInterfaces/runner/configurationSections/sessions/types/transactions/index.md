@@ -421,7 +421,7 @@ static void AddEchoTransaction(SessionBuilder session)
 
 ### Match the worker's argument and result types
 
-Each selected QaaS body supplies **one positional argument**. An array body passes one array to the worker. A null body passes one null argument. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
+Each selected QaaS body supplies **one positional argument**. An array body passes one array to the worker. A null body passes one null argument. To pass multiple values, define a single request object with named fields and register the worker to accept that type. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
 
 | Worker result                                 | Body available to the assertion                                                                         |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -472,7 +472,7 @@ var client = await TemporalClient.ConnectAsync(new("localhost:7233")
 
 The driver checks an object with `HeadObject` before storing it. For a worker and Runner that each write and read large payloads, grant the equivalent of `GetObject` and `PutObject` on the objects, and `ListBucket` on the bucket. Without bucket listing permission, a missing key can appear as a 403 during the existence check. A consumer that only reads existing payloads needs object read access.
 
-The official SDK driver offloads payloads above its threshold (256 KiB by default, after codecs). Small bodies can stay inline. Runner resolves a large result before recording it, so the same assertion compares small and large values. To verify both directions in a test bucket, use a 3 MiB argument, return a distinct value of at least 3 MiB, compare the entire result and check the bucket access log for a successful PUT and GET for each object. Provision the bucket before running the test. Runner does not create it.
+With this configuration, the SDK offloads each encoded payload **at or above 256 KiB**, counting metadata and any codec output. Payloads below that size stay inline. A 256 KiB JSON document and a 256 KiB encoded payload can measure differently. Runner resolves a large result before recording it, so the same assertion compares small and large values. To verify both directions in a test bucket, use a 3 MiB argument, return a distinct value of at least 3 MiB, compare the entire result and check the bucket access log for a successful PUT and GET for each object. Provision the bucket before running the test. Runner does not create it.
 
 The S3 access-key pair authenticates object storage requests. The SDK labels the S3 driver experimental in 1.22.0. Keep client and worker compatible when upgrading, especially if stored results may outlive a deployment.
 
