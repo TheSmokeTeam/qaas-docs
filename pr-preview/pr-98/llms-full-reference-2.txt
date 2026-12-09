@@ -18963,18 +18963,107 @@ Grpc: {}
 
 ## Temporal standalone activities {: #temporal}
 
-Use a Temporal transaction to invoke one activity registered by a worker in your
-namespace. The worker must poll the specified task queue, and the service must
-support standalone activities. Start the service and worker before running the
-session. For example, given a data source named `echo-inputs` and a registered
-activity named `Echo`, add this session to your test:
+Use a Temporal transaction to test **one registered activity per input**. For example, a worker registers an activity named `Echo` that accepts a string and returns `"dotnet:" + input`. Runner can send `alpha` and `beta`, wait for the two results and give a QaaS assertion the original inputs alongside `dotnet:alpha` and `dotnet:beta`.
+
+### Prepare the service and worker {: #temporal-prerequisites}
+
+Use a Runner build that includes the native Temporal transaction. Its client uses the Temporal .NET SDK. The service must support standalone activities, and a worker must be polling the configured task queue in the same namespace. Use the activity's **registered name**, which can differ from its C# method name. The worker runs in your application environment. Runner only needs connectivity to the service and, when offload is enabled, the bucket.
+
+For a local test with Temporal CLI 1.10.1, start a development service with standalone activities enabled:
+
+```sh
+temporal server start-dev --ip 127.0.0.1 --port 7233 --dynamic-config-value activity.enableStandalone=true
+```
+
+Start your worker with namespace `default` and task queue `qaas-native`. For the .NET example, register the following method in the worker's activity collection with `AddActivity(EchoActivities.Echo)`:
+
+```csharp
+using Temporalio.Activities;
+
+public static class EchoActivities
+{
+    [Activity("Echo")]
+    public static string Echo(string input) => "dotnet:" + input;
+}
+```
+
+### Run a complete session {: #temporal-run}
+
+Add these two public hooks to your QaaS test project. The generator supplies two distinct inputs. The assertion checks for session failures, verifies that both replies arrived and matches each reply to its input by `IoMatchIndex`. It also checks that the sent and received records refer to the same activity execution.
+
+```csharp
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using QaaS.Framework.SDK.DataSourceObjects;
+using QaaS.Framework.SDK.Hooks.Assertion;
+using QaaS.Framework.SDK.Hooks.Generator;
+using QaaS.Framework.SDK.Session.DataObjects;
+using QaaS.Framework.SDK.Session.SessionDataObjects;
+
+public sealed class EchoInputs : BaseGenerator<object>
+{
+    public override IEnumerable<Data<object>> Generate(
+        IImmutableList<SessionData> sessions, IImmutableList<DataSource> sources)
+    {
+        yield return new Data<object> { Body = "alpha" };
+        yield return new Data<object> { Body = "beta" };
+    }
+}
+
+public sealed class CheckEcho : BaseAssertion<object>
+{
+    public override bool Assert(
+        IImmutableList<SessionData> sessions, IImmutableList<DataSource> sources)
+    {
+        var session = sessions.Single();
+        if (session.SessionFailures.Count > 0)
+        {
+            AssertionMessage = session.SessionFailures.First().Reason.Message;
+            return false;
+        }
+
+        var sent = session.Inputs!.Single(action => action.Name == "invoke-echo").Data;
+        var received = session.Outputs!.Single(action => action.Name == "invoke-echo").Data;
+        var expected = sent.ToDictionary(item => item.MetaData!.IoMatchIndex!.Value);
+
+        foreach (var reply in received)
+        {
+            if (reply.MetaData?.IoMatchIndex is not int index ||
+                !expected.Remove(index, out var request) ||
+                request.MetaData?.Temporal is not { } execution ||
+                reply.MetaData.Temporal != execution ||
+                !Equals(reply.Body, "dotnet:" + request.Body))
+            {
+                AssertionMessage = "An echo reply had an unexpected index, execution ID or body.";
+                return false;
+            }
+        }
+
+        AssertionMessage = $"Received {received.Count} replies for {sent.Count} inputs.";
+        return sent.Count == 2 && expected.Count == 0;
+    }
+}
+```
+
+Save the following configuration as `echo.qaas.yaml` in the test project. `DataSourceNames` selects the generator output. `Transactions[].Name` identifies the input and output collections exposed to assertions. `Temporal.ActivityName` selects the remote operation.
 
 ```yaml
+MetaData:
+  Team: example
+  System: echo-worker
+
+DataSources:
+  - Name: echo-inputs
+    Generator: EchoInputs
+
 Sessions:
   - Name: native-activity-test
     Transactions:
       - Name: invoke-echo
         DataSourceNames: [echo-inputs]
+        Parallel:
+          Parallelism: 2
         TimeoutMs: 30000
         Temporal:
           TargetHost: localhost:7233
@@ -18982,58 +19071,94 @@ Sessions:
           TaskQueue: qaas-native
           ActivityName: Echo
           ScheduleToCloseTimeoutMs: 120000
+
+Assertions:
+  - Name: check-echo
+    Assertion: CheckEcho
+    SessionNames: [native-activity-test]
 ```
 
-Each input body becomes one positional argument. A JSON array is one array
-argument. The SDK handles strings, JSON-compatible values, byte arrays and null.
-A string result becomes a .NET string, binary data becomes a byte array, and
-structured JSON is available as a `JsonElement`. A successful null or void
-response has an output item with a null body. Omit `InputSerialize` and
-`OutputDeserialize` so Temporal handles conversion in both directions.
+Run the session from the QaaS test project while the worker is polling:
 
-Read the input and output named `invoke-echo` in your assertion. Join them by
-`MetaData.IoMatchIndex` and compare their bodies. The Temporal index is unique
-across iterations of this action, including when parallel calls finish out of
-order. Both records carry `MetaData.Temporal.ActivityId` and the accepted
-`RunId` when available. Keep metadata enabled in both data filters.
+```sh
+dotnet run -- run echo.qaas.yaml
+```
 
-### Timeouts and failure reporting {: #temporal-timeouts}
+A successful run reports two matching replies and exits with code 0. Each input and output has a timestamp and, with the default data filters, `MetaData.Temporal.ActivityId`, the accepted `RunId` when available, and `MetaData.IoMatchIndex`. Keep the body and metadata in both data filters when using the example assertion.
 
-`TimeoutMs` bounds how long Runner waits for the start acknowledgement and,
-after acceptance, how long it waits for the result. `ScheduleToCloseTimeoutMs`
-bounds the remote execution, including time spent in the queue and retries.
-Both values must be positive. A local timeout or Runner exit leaves accepted
-work running under the remote timeout. Use the activity ID in the logs to look
-up an uncertain outcome. Runner issues one start per input and iteration.
+### Configure the same action in C# {: #temporal-builder}
 
-The transaction reports the phase and execution identity on failure. A remote
-timeout can also mean a worker never polled the queue. A worker's activity
-retry policy can delay a terminal business failure. Each pending activity
-occupies one Runner concurrency slot. Size `Parallel.Parallelism` and the
-number of retained results for the payload sizes in your test.
+Add the following transaction to the session builder used by your test. Use the same data source and assertion as in the YAML example. `WithTimeout` configures the local wait, and `Configure` selects the protocol.
 
-### Large arguments and results {: #temporal-storage}
+```csharp
+using QaaS.Framework.Protocols.ConfigurationObjects.Temporal;
+using QaaS.Runner.Sessions.Actions.Transactions.Builders;
+using QaaS.Runner.Sessions.Session.Builders;
 
-Configure the worker and client with compatible Temporal external storage.
-Provision a bucket that both can read and write, and inject its credentials
-through your deployment. Add this block under `Temporal`, supplying the two
-referenced QaaS variables from your secret store:
+static void AddEchoTransaction(SessionBuilder session)
+{
+    session.AddTransaction(new TransactionBuilder()
+        .Named("invoke-echo")
+        .AddDataSource("echo-inputs")
+        .WithParallelism(2)
+        .WithTimeout(30000)
+        .Configure(new TemporalTransactorConfig
+        {
+            TargetHost = "localhost:7233",
+            Namespace = "default",
+            TaskQueue = "qaas-native",
+            ActivityName = "Echo",
+            ScheduleToCloseTimeoutMs = 120000
+        }));
+}
+```
+
+### Match the worker's argument and result types {: #temporal-types}
+
+Each selected QaaS body supplies **one positional argument**. An array body passes one array to the worker. A null body passes one null argument. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
+
+| Worker result | Body available to the assertion |
+| --- | --- |
+| String | A .NET `string` |
+| JSON object or array | A `System.Text.Json.JsonElement`. Use `GetProperty` or `EnumerateArray` to inspect it. |
+| JSON number or Boolean | A `JsonElement`. Use the accessor that matches the worker contract, such as `GetInt32` or `GetBoolean`. |
+| Binary payload with the SDK's binary encoding | A `byte[]` |
+| Successful null or void result | An output record with a null body. A failed call is reported as a session failure. |
+
+Each iteration starts a new execution for every selected input. With the example's two inputs, `Iterations: 2` produces four starts and four expected replies. Adjust the assertion's expected count accordingly. Match indices are unique within a Temporal transaction across its iterations. A new action or run has its own indices. Use the activity and run IDs to look up an individual execution in Temporal. Each pending activity occupies a Runner parallelism slot until the call returns, and Runner retains session data for assertions.
+
+### Configure S3 for large bodies {: #temporal-storage}
+
+Add the following block **inside `Temporal`** when a request or reply can exceed the service payload limit. Provision a bucket and configure the worker's Temporal data converter to use compatible external storage. Both processes need network access, credentials that can perform their respective bucket and object operations, and access to any bucket encryption keys. Keep the objects available until both sides have finished reading them.
 
 ```yaml
 S3:
   StorageBucket: temporal-payloads
-  ServiceURL: http://localhost:9000
+  ServiceURL: ${variables:temporalS3Endpoint}
   ForcePathStyle: true
-  Region: us-east-1
+  Region: ${variables:temporalS3Region}
   AccessKey: ${variables:temporalS3AccessKey}
   SecretKey: ${variables:temporalS3SecretKey}
 ```
 
-The official S3 driver offloads large payloads and resolves their references
-before assertions run. Smaller payloads can stay inline. Retain the objects
-until the worker and all clients have finished reading. The example uses a
-local Temporal endpoint and explicit S3 credentials. The built-in converter
-uses the SDK's default payload encoding.
+Supply the referenced variables through your deployment's secret and configuration mechanism. For a local environment using a QaaS variables file, pass its path with `-w`, for example `dotnet run -- run echo.qaas.yaml -w Variables/local.yaml`. `ServiceURL` is the S3 endpoint, and `StorageBucket` is the existing bucket name. `ForcePathStyle` defaults to true and is useful for local S3-compatible services. Set `Region` to the signing region expected by your endpoint, or omit it to leave region selection to the AWS SDK. QaaS supplies no regional default.
+
+The official SDK driver offloads payloads above its threshold (256 KiB by default, after codecs). Small bodies can stay inline. Runner resolves a large result before recording it, so the same assertion compares small and large values. To verify both directions in a test bucket, use a 3 MiB argument, return a distinct value of at least 3 MiB, compare the entire result and check the bucket access log for a successful PUT and GET for each object. The bucket-creation request is separate from those object operations.
+
+The settings above use an explicit S3 access-key pair and the built-in Temporal converter. A worker using a custom pointer format or application encryption codec requires matching client-side conversion and key access. The transaction configuration currently exposes the service address and namespace for Temporal connectivity. Its S3 credentials apply only to object storage.
+
+### Choose timeouts and interpret failures {: #temporal-timeouts}
+
+`TimeoutMs` and `ScheduleToCloseTimeoutMs` are positive integer milliseconds. Runner applies `TimeoutMs` to the start acknowledgement, then starts a fresh wait of up to `TimeoutMs` for the accepted activity's result. With the example settings, acknowledgement can take up to 30 seconds and the result wait another 30 seconds. Temporal independently enforces the 120-second schedule-to-close budget, including queue time and remote retries.
+
+| Observation | How to investigate |
+| --- | --- |
+| Local wait expired during start | Use the logged activity ID to check whether Temporal accepted the request. An acknowledgement can be lost. Runner sends one start per input and iteration. Rerunning the test creates new IDs. |
+| Local wait expired after acceptance, or Runner exited | Look up the activity ID and run ID. Accepted work can still finish under its remote timeout. For a slow activity, increase the local wait if the test needs its final result. |
+| Remote activity timeout | Check the reported timeout type and the queue's pollers. Verify that the worker uses the configured namespace and queue, then inspect execution duration and retries. |
+| Remote application failure | Check the worker's execution history for the recorded IDs. Runner observes the terminal outcome after Temporal applies the activity's remote retry policy. |
+| Service RPC error | Check the reported phase and RPC status, the service address, namespace and the access requirements of your deployment. |
+| S3 failure or decode failure | Check which side wrote the argument or result, the endpoint, signing region, permissions and object lifetime. For decode errors, compare the worker's payload encoding with the client's converter. |
 
 ## See also {: #see-also}
 
