@@ -565,6 +565,10 @@ nav:
                       - Overview: probes/availableProbes/OsExecuteCommandsInContainers/overview.md
                       - Table View: probes/availableProbes/OsExecuteCommandsInContainers/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsExecuteCommandsInContainers/configuration/yamlView.md
+                  - OsPodEndpointHealth:
+                      - Overview: probes/availableProbes/OsPodEndpointHealth/overview.md
+                      - Table View: probes/availableProbes/OsPodEndpointHealth/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsPodEndpointHealth/configuration/yamlView.md
                   - OsRestartPods:
                       - Overview: probes/availableProbes/OsRestartPods/overview.md
                       - Table View: probes/availableProbes/OsRestartPods/configuration/tableView.md
