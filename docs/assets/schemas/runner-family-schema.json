@@ -6795,6 +6795,98 @@
                       "description": "The name of the rpc to invoke"
                     }
                   }
+                },
+                "Temporal": {
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "description": "Starts one named standalone Temporal activity per input and waits for its decoded result",
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "TargetHost",
+                    "Namespace",
+                    "TaskQueue",
+                    "ActivityName",
+                    "ScheduleToCloseTimeoutMs"
+                  ],
+                  "properties": {
+                    "TargetHost": {
+                      "type": "string",
+                      "description": "Temporal service address, including port."
+                    },
+                    "Namespace": {
+                      "type": "string",
+                      "description": "Temporal namespace containing the activity.",
+                      "default": "default"
+                    },
+                    "TaskQueue": {
+                      "type": "string",
+                      "description": "Task queue polled by the customer worker."
+                    },
+                    "ActivityName": {
+                      "type": "string",
+                      "description": "Registered activity name."
+                    },
+                    "ScheduleToCloseTimeoutMs": {
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "description": "Remote timeout in milliseconds, including queueing and retries.",
+                      "format": "int32",
+                      "maximum": 2147483647.0,
+                      "minimum": 1.0,
+                      "pattern": "\\$\\{.*\\}"
+                    },
+                    "S3": {
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "description": "Optional external payload storage shared with the worker.",
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "StorageBucket",
+                        "ServiceURL",
+                        "AccessKey",
+                        "SecretKey"
+                      ],
+                      "properties": {
+                        "StorageBucket": {
+                          "type": "string",
+                          "description": "Name of S3 bucket"
+                        },
+                        "ServiceURL": {
+                          "type": "string",
+                          "description": "S3 service url",
+                          "format": "uri"
+                        },
+                        "AccessKey": {
+                          "type": "string",
+                          "description": "S3 account access key"
+                        },
+                        "SecretKey": {
+                          "type": "string",
+                          "description": "S3 account secret access key"
+                        },
+                        "ForcePathStyle": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, requests will always use path style addressing",
+                          "default": true,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Region": {
+                          "type": "string",
+                          "description": "AWS signing region for this endpoint.",
+                          "default": "us-east-1"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
