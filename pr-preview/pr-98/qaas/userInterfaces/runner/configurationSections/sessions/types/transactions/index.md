@@ -480,6 +480,10 @@ The S3 access-key pair authenticates object storage requests. The SDK labels the
 
 `TimeoutMs` and `ScheduleToCloseTimeoutMs` are positive integer milliseconds. Runner applies `TimeoutMs` to the start acknowledgement, then starts a fresh wait of up to `TimeoutMs` for the accepted activity's result. With the example settings, acknowledgement can take up to 30 seconds and the result wait another 30 seconds. Temporal independently enforces the 120-second schedule-to-close budget, including queue time and remote retries.
 
+At Information level, follow one invocation by its `ActivityId`. The start event names the activity and task queue. The acceptance event adds the `RunId` and marks the start of the result wait. The completion event reports elapsed milliseconds from the start through result decoding. At Debug level, the configuration event shows the namespace, queue, both timeout budgets, and whether external storage is enabled.
+
+A Warning identifies a local timeout or shutdown and the wait it interrupted. An Error identifies the failed stage (`start`, `result`, or `decode`) and its classified cause. A run ID of `unknown` means the client has not received the acknowledgement. These lifecycle events omit argument and result bodies, S3 credentials, and raw remote exception messages.
+
 | Observation                                           | How to investigate                                                                                                                                                                                  |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Local wait expired during start                       | Use the logged activity ID to check whether Temporal accepted the request. An acknowledgement can be lost. Runner sends one start per input and iteration. Rerunning the test creates new IDs.      |
