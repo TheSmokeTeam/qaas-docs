@@ -18967,7 +18967,9 @@ Use a Temporal transaction to test **one registered activity per input**. For ex
 
 ### Prepare the service and worker {: #temporal-prerequisites}
 
-Use a Runner build that includes the native Temporal transaction. Its client uses the Temporal .NET SDK. The service must support standalone activities, and a worker must be polling the configured task queue in the same namespace. Use the activity's **registered name**, which can differ from its C# method name. The worker runs in your application environment. Runner only needs connectivity to the service and, when offload is enabled, the bucket.
+Runner 4.11.0 and Framework 1.9.0 include this transaction. The service must support standalone activities. An *activity* is a named function in a worker process. The worker polls a task queue in a namespace. Runner sends requests to the Temporal frontend, and the service dispatches them to that worker. Set `ActivityName` to the **registered name**, which can differ from the C# method name. Use the frontend's gRPC address in `TargetHost`; the web UI and the worker's own address serve different purposes.
+
+The transaction connects over plaintext gRPC. For a protected installation, supply an approved internal proxy that accepts this connection and handles the upstream security your frontend requires. Direct TLS, client certificates, bearer tokens and custom payload codecs have no transaction configuration fields. Confirm that the frontend or proxy permits starting standalone activities and reading their results in the selected namespace.
 
 For a local test with Temporal CLI 1.10.1, start a development service with standalone activities enabled:
 
@@ -18975,7 +18977,7 @@ For a local test with Temporal CLI 1.10.1, start a development service with stan
 temporal server start-dev --ip 127.0.0.1 --port 7233 --dynamic-config-value activity.enableStandalone=true
 ```
 
-Start your worker with namespace `default` and task queue `qaas-native`. For the .NET example, register the following method in the worker's activity collection with `AddActivity(EchoActivities.Echo)`:
+In a .NET console project with the `Temporalio` package (the Runner integration uses 1.22.0), save the following as `EchoActivities.cs`:
 
 ```csharp
 using Temporalio.Activities;
@@ -18986,6 +18988,62 @@ public static class EchoActivities
     public static string Echo(string input) => "dotnet:" + input;
 }
 ```
+
+Save the worker entry point as `Program.cs` in the same project. Start it before running the QaaS session and leave it polling until the session finishes. Press Ctrl+C to stop it.
+
+```csharp
+using Temporalio.Client;
+using Temporalio.Worker;
+
+using var shutdown = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    shutdown.Cancel();
+};
+var client = await TemporalClient.ConnectAsync(new("localhost:7233") { Namespace = "default" });
+using var worker = new TemporalWorker(client,
+    new TemporalWorkerOptions("qaas-native").AddActivity(EchoActivities.Echo));
+try
+{
+    await worker.ExecuteAsync(shutdown.Token);
+}
+catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
+{
+    // Ctrl+C requested a graceful worker shutdown.
+}
+```
+
+### Deploy inside an air gap {: #temporal-air-gap}
+
+The running transaction needs the internal Temporal frontend and a polling worker. Small payloads can stay entirely within Temporal. If you enable S3 offload, both client and worker also need the internal object-store endpoint. Other actions, reporters, hooks or logging sinks in your test may have their own destinations. The example below uses local reporting and disables remote log shipping.
+
+For the portable, framework-dependent deployment below, install the .NET 10 runtime for the host operating system and architecture. For a RID-specific or self-contained publish, also stage the SDK runtime and app-host packs for that target before restore. The `Temporalio` NuGet package carries a native bridge. Keep the native runtime assets with the published application. The test host does not need the Temporal CLI when it uses an existing service.
+
+To **build from source** inside the air gap, stage the .NET 10 SDK and a local NuGet source first:
+
+1. Use `qaas-packages.zip` and `not-qaas-packages.zip` from the PackageMirror release containing your Runner and Framework versions. The second archive supplies third-party dependencies, including the Temporal SDK, S3 driver and AWS SDK. Import the `.nupkg` files from both archives into an internal NuGet server, or collect them in one flat directory. Pointing NuGet at the archive's parent folder does not make its nested packages discoverable.
+2. Add your site's matching `QaaS.Configuration` package to the local source. Framework Executions 1.9.0 requests version 1.0.3, and PackageMirror intentionally excludes it. Include any extra packages your worker and custom hooks use.
+3. Put a `NuGet.airgap.config` alongside the test project. Point the source at your internal package folder or internal NuGet server. The example uses a folder containing the staged packages.
+
+```xml
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="on-prem" value="/srv/nuget/qaas" />
+  </packageSources>
+  <fallbackPackageFolders><clear /></fallbackPackageFolders>
+</configuration>
+```
+
+With a fresh package directory, restore from the local source and publish. Substitute your project filename. The example uses a feed without an advisory service; perform your organization's dependency audit when preparing the offline feed.
+
+```sh
+dotnet restore MyTest.csproj --configfile NuGet.airgap.config --packages ./offline-packages --no-http-cache -p:NuGetAudit=false
+dotnet publish MyTest.csproj -c Release --no-restore -o ./published
+```
+
+Copy the publish directory and the test YAML to the Runner host. From the directory containing the YAML, run `dotnet ./published/MyTest.dll run echo.qaas.yaml --send-logs false`. If you use a separate .NET worker, restore and publish its project from the same local source. The operator of an existing worker can instead confirm its namespace, queue, activity name and payload contract.
 
 ### Run a complete session {: #temporal-run}
 
@@ -19081,7 +19139,7 @@ Assertions:
 Run the session from the QaaS test project while the worker is polling:
 
 ```sh
-dotnet run -- run echo.qaas.yaml
+dotnet run --no-restore -- run echo.qaas.yaml --send-logs false
 ```
 
 A successful run reports two matching replies and exits with code 0. Each input and output has a timestamp and, with the default data filters, `MetaData.Temporal.ActivityId`, the accepted `RunId` when available, and `MetaData.IoMatchIndex`. Keep the body and metadata in both data filters when using the example assertion.
@@ -19141,11 +19199,34 @@ S3:
   SecretKey: ${variables:temporalS3SecretKey}
 ```
 
-Supply the referenced variables through your deployment's secret and configuration mechanism. For a local environment using a QaaS variables file, pass its path with `-w`, for example `dotnet run -- run echo.qaas.yaml -w Variables/local.yaml`. `ServiceURL` is the S3 endpoint, and `StorageBucket` is the existing bucket name. `ForcePathStyle` defaults to true and is useful for local S3-compatible services. Set `Region` to the signing region expected by your endpoint, or omit it to leave region selection to the AWS SDK. QaaS supplies no regional default.
+Supply the referenced variables through your deployment's secret and configuration mechanism. For a local QaaS variables file, put the four `temporalS3...` keys under a top-level `variables:` mapping. Pass its path with `-w`, for example `dotnet run --no-restore -- run echo.qaas.yaml -w Variables/local.yaml --send-logs false`. `ServiceURL` is the S3 endpoint, and `StorageBucket` is the existing bucket name. `ForcePathStyle` defaults to true and is useful for local S3-compatible services. Set `Region` to the signing region expected by your endpoint, or omit it to leave region selection to the AWS SDK. QaaS supplies no regional default.
 
-The official SDK driver offloads payloads above its threshold (256 KiB by default, after codecs). Small bodies can stay inline. Runner resolves a large result before recording it, so the same assertion compares small and large values. To verify both directions in a test bucket, use a 3 MiB argument, return a distinct value of at least 3 MiB, compare the entire result and check the bucket access log for a successful PUT and GET for each object. The bucket-creation request is separate from those object operations.
+For the .NET worker above, reference `Temporalio.Extensions.Aws.S3Driver.AwsSdk` 1.22.0 and the same `AWSSDK.S3` version as the Runner deployment. Add the namespaces `Amazon.S3`, `Temporalio.Converters`, `Temporalio.Extensions.Aws.S3Driver` and `Temporalio.Extensions.Aws.S3Driver.AwsSdk`. Replace the worker's `ConnectAsync` statement with the following code. These environment variable names belong to this worker example. Set their values from your on-prem configuration and secret store.
 
-The settings above use an explicit S3 access-key pair and the built-in Temporal converter. A worker using a custom pointer format or application encryption codec requires matching client-side conversion and key access. The transaction configuration currently exposes the service address and namespace for Temporal connectivity. Its S3 credentials apply only to object storage.
+```csharp
+static string Setting(string name) =>
+    Environment.GetEnvironmentVariable(name) ?? throw new InvalidOperationException($"Missing {name}");
+
+using var store = new AmazonS3Client(Setting("ECHO_S3_ACCESS_KEY"), Setting("ECHO_S3_SECRET_KEY"),
+    new AmazonS3Config
+    {
+        ServiceURL = Setting("ECHO_S3_ENDPOINT"),
+        AuthenticationRegion = Setting("ECHO_S3_REGION"),
+        ForcePathStyle = true
+    });
+var driver = new S3StorageDriver(new AwsSdkS3StorageDriverClient(store), Setting("ECHO_S3_BUCKET"));
+var client = await TemporalClient.ConnectAsync(new("localhost:7233")
+{
+    Namespace = "default",
+    DataConverter = DataConverter.Default with { ExternalStorage = new ExternalStorage(driver) }
+});
+```
+
+The driver checks an object with `HeadObject` before storing it. For a worker and Runner that each write and read large payloads, grant the equivalent of `GetObject` and `PutObject` on the objects, and `ListBucket` on the bucket. Without bucket listing permission, a missing key can appear as a 403 during the existence check. A consumer that only reads existing payloads needs object read access.
+
+The official SDK driver offloads payloads above its threshold (256 KiB by default, after codecs). Small bodies can stay inline. Runner resolves a large result before recording it, so the same assertion compares small and large values. To verify both directions in a test bucket, use a 3 MiB argument, return a distinct value of at least 3 MiB, compare the entire result and check the bucket access log for a successful PUT and GET for each object. Provision the bucket before running the test. Runner does not create it.
+
+The S3 access-key pair authenticates object storage requests. The SDK labels the S3 driver experimental in 1.22.0. Keep client and worker compatible when upgrading, especially if stored results may outlive a deployment.
 
 ### Choose timeouts and interpret failures {: #temporal-timeouts}
 
