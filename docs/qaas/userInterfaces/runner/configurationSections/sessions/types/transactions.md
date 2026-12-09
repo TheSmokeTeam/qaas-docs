@@ -3,7 +3,7 @@ id: qaas.userinterfaces.runner.configurationsections.sessions.types.transactions
 type: reference
 status: stable
 since: 2.0.0
-last_verified: 2026-11-04
+last_verified: 2026-12-09
 applies_to: [runner]
 keywords: [qaas, userinterfaces, runner, configurationsections, sessions, types]
 summary: "Transactions are communication actions that both send and receive data from the system. Every transaction creates both an Input and an Output in SessionData with its own name."
@@ -22,7 +22,7 @@ Use this page for behavior and YAML shape. The same action can be built in C# wi
 
 ## Parallel requests and stress workloads {: #parallel-requests}
 
-Transactions support `Parallel.Parallelism` in YAML and `.WithParallelism(n)` in code. Omit `Parallel` for sequential execution. A positive value bounds concurrent request/response operations within one transaction action; each worker uses the same transactor instance. Separate transaction actions have separate limits and clients. Input order, start order and completion order can differ. IO match indexes identify pairs within one source pass and restart on each iteration; for looping or multi-iteration workloads, use an application correlation ID to identify requests across passes. Do not pair retained input and output by list position when responses can be absent.
+Transactions support `Parallel.Parallelism` in YAML and `.WithParallelism(n)` in code. Omit `Parallel` for sequential execution. A positive value bounds concurrent request/response operations within one transaction action; each worker uses the same transactor instance. Separate transaction actions have separate limits and clients. Input order, start order and completion order can differ. HTTP and gRPC match indexes identify pairs within one source pass and restart on each iteration; for looping or multi-iteration workloads, use an application correlation ID to identify requests across passes. Do not pair retained input and output by list position when responses can be absent.
 
 Parallel transactions materialize the selected input for each pass before executing requests. Use finite data-source sequences; an infinite generator cannot finish that preparation. `Iterations` counts passes through the selected input, `Loop: true` repeats passes until a policy stops, and `SleepTimeMs` pauses between passes. `SendEmptyRequest: true` supplies one bodyless GET per pass, so raising the worker count does not multiply those requests. For concurrent GET load, use a finite multi-item source or multiple independently named empty-request actions.
 
@@ -224,6 +224,80 @@ Grpc: {}
         ```yaml
         Body: <Google.Protobuf.IMessage>
         ```
+
+## Temporal standalone activities {: #temporal}
+
+Use a Temporal transaction to invoke one activity registered by a worker in your
+namespace. The worker must poll the specified task queue, and the service must
+support standalone activities. Start the service and worker before running the
+session. For example, given a data source named `echo-inputs` and a registered
+activity named `Echo`, add this session to your test:
+
+```yaml
+Sessions:
+  - Name: native-activity-test
+    Transactions:
+      - Name: invoke-echo
+        DataSourceNames: [echo-inputs]
+        TimeoutMs: 30000
+        Temporal:
+          TargetHost: localhost:7233
+          Namespace: default
+          TaskQueue: qaas-native
+          ActivityName: Echo
+          ScheduleToCloseTimeoutMs: 120000
+```
+
+Each input body becomes one positional argument. A JSON array is one array
+argument. The SDK handles strings, JSON-compatible values, byte arrays and null.
+A string result becomes a .NET string, binary data becomes a byte array, and
+structured JSON is available as a `JsonElement`. A successful null or void
+response has an output item with a null body. Omit `InputSerialize` and
+`OutputDeserialize` so Temporal handles conversion in both directions.
+
+Read the input and output named `invoke-echo` in your assertion. Join them by
+`MetaData.IoMatchIndex` and compare their bodies. The Temporal index is unique
+across iterations of this action, including when parallel calls finish out of
+order. Both records carry `MetaData.Temporal.ActivityId` and the accepted
+`RunId` when available. Keep metadata enabled in both data filters.
+
+### Timeouts and failure reporting {: #temporal-timeouts}
+
+`TimeoutMs` bounds how long Runner waits for the start acknowledgement and,
+after acceptance, how long it waits for the result. `ScheduleToCloseTimeoutMs`
+bounds the remote execution, including time spent in the queue and retries.
+Both values must be positive. A local timeout or Runner exit leaves accepted
+work running under the remote timeout. Use the activity ID in the logs to look
+up an uncertain outcome. Runner issues one start per input and iteration.
+
+The transaction reports the phase and execution identity on failure. A remote
+timeout can also mean a worker never polled the queue. A worker's activity
+retry policy can delay a terminal business failure. Each pending activity
+occupies one Runner concurrency slot. Size `Parallel.Parallelism` and the
+number of retained results for the payload sizes in your test.
+
+### Large arguments and results {: #temporal-storage}
+
+Configure the worker and client with compatible Temporal external storage.
+Provision a bucket that both can read and write, and inject its credentials
+through your deployment. Add this block under `Temporal`, supplying the two
+referenced QaaS variables from your secret store:
+
+```yaml
+S3:
+  StorageBucket: temporal-payloads
+  ServiceURL: http://localhost:9000
+  ForcePathStyle: true
+  Region: us-east-1
+  AccessKey: ${variables:temporalS3AccessKey}
+  SecretKey: ${variables:temporalS3SecretKey}
+```
+
+The official S3 driver offloads large payloads and resolves their references
+before assertions run. Smaller payloads can stay inline. Retain the objects
+until the worker and all clients have finished reading. The example uses a
+local Temporal endpoint and explicit S3 credentials. The built-in converter
+uses the SDK's default payload encoding.
 
 ## See also {: #see-also}
 
