@@ -6860,6 +6860,7 @@
                         "OsChangeStatefulSetEnvVars",
                         "OsEditYamlConfigMap",
                         "OsExecuteCommandsInContainers",
+                        "OsPodEndpointHealth",
                         "OsRestartPods",
                         "OsScaleDeploymentPods",
                         "OsScaleStatefulSetPods",
@@ -6909,6 +6910,7 @@
                     "OsChangeStatefulSetEnvVars",
                     "OsEditYamlConfigMap",
                     "OsExecuteCommandsInContainers",
+                    "OsPodEndpointHealth",
                     "OsRestartPods",
                     "OsScaleDeploymentPods",
                     "OsScaleStatefulSetPods",
@@ -10722,6 +10724,264 @@
                             "string"
                           ],
                           "description": "The name of the container to run the commands in in all the found pods, if no name is given runs the command in all pod containers"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsPodEndpointHealth",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsPodEndpointHealth"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsPodEndpointHealth",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "Openshift",
+                        "Probes"
+                      ],
+                      "properties": {
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "Probes": {
+                          "type": [
+                            "array",
+                            "string"
+                          ],
+                          "description": "One or more pod endpoints to check using the shared OpenShift connection.",
+                          "pattern": "\\$\\{.*\\}",
+                          "minItems": 1,
+                          "items": {
+                            "type": [
+                              "object",
+                              "string"
+                            ],
+                            "pattern": "\\$\\{.*\\}",
+                            "required": [
+                              "PodName",
+                              "Scheme"
+                            ],
+                            "properties": {
+                              "PodName": {
+                                "type": "string",
+                                "description": "Name of the pod in Openshift.Namespace."
+                              },
+                              "ContainerName": {
+                                "type": [
+                                  "null",
+                                  "string"
+                                ],
+                                "description": "Optional application container to verify. All containers share the pod IP."
+                              },
+                              "Scheme": {
+                                "type": [
+                                  "object",
+                                  "string"
+                                ],
+                                "description": "Configure exactly one endpoint, Http or Tcp.",
+                                "pattern": "\\$\\{.*\\}",
+                                "properties": {
+                                  "Http": {
+                                    "type": [
+                                      "object",
+                                      "string"
+                                    ],
+                                    "description": "Send an HTTP GET to the pod IP. Enable UseTls for HTTPS.",
+                                    "pattern": "\\$\\{.*\\}",
+                                    "required": [
+                                      "Port"
+                                    ],
+                                    "properties": {
+                                      "Port": {
+                                        "type": [
+                                          "integer",
+                                          "string"
+                                        ],
+                                        "description": "Numeric port on the pod IP, from 1 to 65535.",
+                                        "format": "int32",
+                                        "maximum": 65535.0,
+                                        "minimum": 1.0,
+                                        "pattern": "\\$\\{.*\\}"
+                                      },
+                                      "UseTls": {
+                                        "type": [
+                                          "boolean",
+                                          "string"
+                                        ],
+                                        "description": "Use HTTPS and validate the application certificate for the pod IP.",
+                                        "default": false,
+                                        "pattern": "\\$\\{.*\\}"
+                                      },
+                                      "Path": {
+                                        "type": [
+                                          "null",
+                                          "string"
+                                        ],
+                                        "description": "HTTP request path and optional query string. Defaults to /.",
+                                        "default": "/"
+                                      },
+                                      "ExpectedStatusCodes": {
+                                        "type": [
+                                          "array",
+                                          "null",
+                                          "string"
+                                        ],
+                                        "description": "HTTP response codes (100–599) that pass. Omit to accept any 2xx. An explicit list replaces this range.",
+                                        "pattern": "\\$\\{.*\\}",
+                                        "minItems": 1,
+                                        "items": {
+                                          "type": [
+                                            "integer",
+                                            "string"
+                                          ],
+                                          "format": "int32",
+                                          "pattern": "\\$\\{.*\\}"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "Tcp": {
+                                    "type": [
+                                      "object",
+                                      "string"
+                                    ],
+                                    "description": "Open a TCP connection to the pod IP. A successful connect passes the check.",
+                                    "pattern": "\\$\\{.*\\}",
+                                    "required": [
+                                      "Port"
+                                    ],
+                                    "properties": {
+                                      "Port": {
+                                        "type": [
+                                          "integer",
+                                          "string"
+                                        ],
+                                        "description": "Numeric port on the pod IP, from 1 to 65535.",
+                                        "format": "int32",
+                                        "maximum": 65535.0,
+                                        "minimum": 1.0,
+                                        "pattern": "\\$\\{.*\\}"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "TimeoutSeconds": {
+                                "type": [
+                                  "integer",
+                                  "string"
+                                ],
+                                "description": "Polling deadline in seconds after authentication. SameRound uses the shortest deadline.",
+                                "format": "int32",
+                                "default": 60,
+                                "maximum": 2147483647.0,
+                                "minimum": 1.0,
+                                "pattern": "\\$\\{.*\\}"
+                              },
+                              "RequestTimeoutSeconds": {
+                                "type": [
+                                  "integer",
+                                  "string"
+                                ],
+                                "description": "Seconds allowed for one HTTP request or TCP connection, bounded by the polling deadline.",
+                                "format": "int32",
+                                "default": 1,
+                                "maximum": 2147483647.0,
+                                "minimum": 1.0,
+                                "pattern": "\\$\\{.*\\}"
+                              },
+                              "PollIntervalMs": {
+                                "type": [
+                                  "integer",
+                                  "string"
+                                ],
+                                "description": "Delay in milliseconds between unsuccessful attempts. SameRound uses the longest interval.",
+                                "format": "int32",
+                                "default": 1000,
+                                "maximum": 2147483647.0,
+                                "minimum": 1.0,
+                                "pattern": "\\$\\{.*\\}"
+                              }
+                            }
+                          }
+                        },
+                        "SuccessMode": {
+                          "type": "string",
+                          "description": "SameRound (default) requires all endpoints to pass in one round, using the shortest deadline and longest interval. Independent polls each endpoint on its own schedule until its first success. Both modes require every endpoint to pass.",
+                          "x-enumNames": [
+                            "SameRound",
+                            "Independent"
+                          ],
+                          "enum": [
+                            "SameRound",
+                            "Independent"
+                          ]
                         }
                       }
                     }
