@@ -239,7 +239,7 @@ Confirm that the frontend permits starting standalone activities and reading the
 
 With `Tls: true` alone, Runner verifies the frontend certificate against the SDK's default trust roots. Set `TargetHost` to the DNS name and port of the TLS listener. The certificate must cover that name, or the IP address if you connect by IP. When your on-premises CA is outside the default trust store, mount its public PEM trust bundle on the Runner machine and set `TlsCertificates.ServerRootCaPath`.
 
-For mutual TLS, also mount the client certificate chain and its matching PEM private key. The listener must trust the CA that issued the client certificate. These fields belong under the transaction's `Temporal` configuration:
+For mutual TLS, also mount the client certificate chain with the client leaf certificate first and its matching unencrypted PEM private key. The listener must trust the CA that issued the client certificate. These fields belong under the transaction's `Temporal` configuration:
 
 ```yaml
 Temporal:
