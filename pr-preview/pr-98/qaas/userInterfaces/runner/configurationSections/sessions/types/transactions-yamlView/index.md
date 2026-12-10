@@ -83,6 +83,24 @@ Transactions:
         AssemblyName: 'value'
     Parallel:
       Parallelism: 1
+    Temporal:
+      ActivityName: 'value'
+      Namespace: 'value'
+      ScheduleToCloseTimeoutMs: 1
+      TargetHost: 'value'
+      TaskQueue: 'value'
+      Tls: False
+      S3:
+        AccessKey: 'value'
+        Region: 'value'
+        SecretKey: 'value'
+        ServiceURL: 'value'
+        StorageBucket: 'value'
+        ForcePathStyle: True
+      TlsCertificates:
+        ClientCertificatePath: 'value'
+        ClientPrivateKeyPath: 'value'
+        ServerRootCaPath: 'value'
 ```
 
 ## Realistic example

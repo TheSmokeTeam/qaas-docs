@@ -16,6 +16,7 @@ Each category page keeps the table of contents focused on short function names a
 - [Contexts](https://TheSmokeTeam.github.io/qaas-docs/framework/functions/contexts/index.md)
 - [Enumerables](https://TheSmokeTeam.github.io/qaas-docs/framework/functions/enumerables/index.md)
 - [Placeholders](https://TheSmokeTeam.github.io/qaas-docs/framework/functions/placeholders/index.md)
+- [Protocols](https://TheSmokeTeam.github.io/qaas-docs/framework/functions/protocols/index.md)
 - [Updates](https://TheSmokeTeam.github.io/qaas-docs/framework/functions/updates/index.md)
 - [YAML](https://TheSmokeTeam.github.io/qaas-docs/framework/functions/yaml/index.md)
 

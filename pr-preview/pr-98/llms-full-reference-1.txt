@@ -6948,6 +6948,172 @@ Each entry uses the short function name as the table-of-contents label. Expand a
 - [Framework Functions](index.md)
 
 
+## Protocols: Collection helpers
+
+Source: /framework/functions/protocols-sections/collection-helpers/
+Type: reference
+Applies to: framework
+Summary: Reference page for Protocols: Collection helpers.
+
+# Protocols: Collection helpers
+
+> TL;DR — This page mirrors the `Collection helpers` section from [Protocols](../protocols.md) as a focused reference.
+
+## When to use {: #when-to-use}
+
+Use this page when you need the focused member list, signatures, and source notes for this section without scanning the full parent reference.
+
+## C# (CAC) usage {: #c-cac-usage}
+
+### `CreateTransactor` {: #createtransactor}
+
+??? info "Source file, signature, and docstring"
+    **Member**
+    `TransactorFactory.CreateTransactor(ITransactorConfig type, ILogger logger, TimeSpan timeOut)`
+    
+    **Kind** `function`
+    
+    **Declaring Type** `TransactorFactory`
+    
+    **Source File** `QaaS.Framework.Protocols/Protocols/Factories/TransactorFactory.cs`
+    
+    **Signature**
+    ```csharp
+    public static ITransactor CreateTransactor(ITransactorConfig type, ILogger logger, TimeSpan timeOut)
+    ```
+    
+    **Docstring**
+    
+    Creates a transactor instance based on the provided configuration type.
+
+## Edge cases {: #edge-cases}
+
+- This page is generated from the parent reference section; edit the source XML docs or generator when content needs to change.
+- If a linked source member is renamed, regenerate the reference docs before changing prose by hand.
+
+## See also {: #see-also}
+
+- [Protocols](../protocols.md)
+
+
+## Protocols: General
+
+Source: /framework/functions/protocols-sections/general/
+Type: reference
+Applies to: framework
+Summary: Reference page for Protocols: General.
+
+# Protocols: General
+
+> TL;DR — This page mirrors the `General` section from [Protocols](../protocols.md) as a focused reference.
+
+## When to use {: #when-to-use}
+
+Use this page when you need the focused member list, signatures, and source notes for this section without scanning the full parent reference.
+
+## C# (CAC) usage {: #c-cac-usage}
+
+### `Transact` {: #transact}
+
+??? info "Source file, signature, and docstring"
+    **Member**
+    `TemporalProtocol.Transact(Data<object> dataToSend)`
+    
+    **Kind** `function`
+    
+    **Declaring Type** `TemporalProtocol`
+    
+    **Source File** `QaaS.Framework.Protocols/Protocols/TemporalProtocol.cs`
+    
+    **Signature**
+    ```csharp
+    public Tuple<DetailedData<object>, DetailedData<object>?> Transact(Data<object> dataToSend)
+    ```
+    
+    **Docstring**
+    
+    Passes the input body as one activity argument, including array or null bodies.
+
+## Edge cases {: #edge-cases}
+
+- This page is generated from the parent reference section; edit the source XML docs or generator when content needs to change.
+- If a linked source member is renamed, regenerate the reference docs before changing prose by hand.
+
+## See also {: #see-also}
+
+- [Protocols](../protocols.md)
+
+
+## Protocols
+
+Source: /framework/functions/protocols/
+Type: reference
+Applies to: framework
+Summary: Reference page for Protocols.
+
+# Protocols
+
+> TL;DR — This page lists the public Framework functions in the `Protocols` category.
+
+## When to use {: #when-to-use}
+
+Use this page when you need source-backed signatures, declaring types, and XML doc comments for this function category.
+
+Each entry uses the short function name as the table-of-contents label. Expand an entry to inspect its source file, signature, and XML doc comments.
+
+The functions on this page are grouped by responsibility so related operations stay together.
+
+## Collection helpers {: #collection-helpers}
+
+### `CreateTransactor` {: #createtransactor}
+
+??? info "Source file, signature, and docstring"
+    **Member**
+    `TransactorFactory.CreateTransactor(ITransactorConfig type, ILogger logger, TimeSpan timeOut)`
+    
+    **Kind** `function`
+    
+    **Declaring Type** `TransactorFactory`
+    
+    **Source File** `QaaS.Framework.Protocols/Protocols/Factories/TransactorFactory.cs`
+    
+    **Signature**
+    ```csharp
+    public static ITransactor CreateTransactor(ITransactorConfig type, ILogger logger, TimeSpan timeOut)
+    ```
+    
+    **Docstring**
+    
+    Creates a transactor instance based on the provided configuration type.
+
+## General {: #general}
+
+### `Transact` {: #transact}
+
+??? info "Source file, signature, and docstring"
+    **Member**
+    `TemporalProtocol.Transact(Data<object> dataToSend)`
+    
+    **Kind** `function`
+    
+    **Declaring Type** `TemporalProtocol`
+    
+    **Source File** `QaaS.Framework.Protocols/Protocols/TemporalProtocol.cs`
+    
+    **Signature**
+    ```csharp
+    public Tuple<DetailedData<object>, DetailedData<object>?> Transact(Data<object> dataToSend)
+    ```
+    
+    **Docstring**
+    
+    Passes the input body as one activity argument, including array or null bodies.
+
+## See also {: #see-also}
+
+- [Framework Functions](index.md)
+
+
 ## Updates
 
 Source: /framework/functions/updates/

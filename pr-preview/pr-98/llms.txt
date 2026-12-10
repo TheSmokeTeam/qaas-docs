@@ -135,6 +135,9 @@ This index is generated from checked frontmatter summaries. Use the full-content
 - [Extension Methods: Utilities](/framework/functions/extension-methods-sections/utilities/): Reference page for Extension Methods: Utilities.
 - [Extension Methods](/framework/functions/extension-methods/): This page collects public Framework extension methods that have XML documentation or explicit docs annotations.
 - [Placeholders](/framework/functions/placeholders/): Each entry uses the short function name as the table-of-contents label. Expand an entry to inspect its source file, signature, and XML doc comments.
+- [Protocols: Collection helpers](/framework/functions/protocols-sections/collection-helpers/): Reference page for Protocols: Collection helpers.
+- [Protocols: General](/framework/functions/protocols-sections/general/): Reference page for Protocols: General.
+- [Protocols](/framework/functions/protocols/): Reference page for Protocols.
 - [Updates](/framework/functions/updates/): Each entry uses the short function name as the table-of-contents label. Expand an entry to inspect its source file, signature, and XML doc comments.
 - [YAML](/framework/functions/yaml/): Each entry uses the short function name as the table-of-contents label. Expand an entry to inspect its source file, signature, and XML doc comments.
 - [QaaS.Framework.Configurations](/framework/projects/configuration/): QaaS.Framework.Configurations loads, expands, binds, validates, and updates YAML-backed configuration.
