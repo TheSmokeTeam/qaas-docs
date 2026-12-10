@@ -233,9 +233,31 @@ Use a Temporal transaction to test **one registered activity per input**. For ex
 
 Runner 4.11.0 and Framework 1.9.0 include this transaction. The service must support standalone activities. An *activity* is a named function in a worker process. The worker polls a task queue in a namespace. Runner sends requests to the Temporal frontend, and the service dispatches them to that worker. Set `ActivityName` to the **registered name**, which can differ from the C# method name. Use the frontend's gRPC address in `TargetHost`; the web UI and the worker's own address serve different purposes.
 
-The transaction connects over plaintext gRPC. For a protected installation, supply an approved internal proxy that accepts this connection and handles the upstream security your frontend requires. Direct TLS, client certificates, bearer tokens and custom payload codecs have no transaction configuration fields. Confirm that the frontend or proxy permits starting standalone activities and reading their results in the selected namespace.
+Confirm that the frontend permits starting standalone activities and reading their results in the selected namespace. Omitting `Tls` selects plaintext gRPC for a local development frontend. For an encrypted connection, set `Tls: true` inside `Temporal`. The worker configures its own connection to the frontend.
 
-For a local test with Temporal CLI 1.10.1, start a development service with standalone activities enabled:
+#### Connect with TLS or mutual TLS
+
+With `Tls: true` alone, Runner verifies the frontend certificate against the SDK's default trust roots. Set `TargetHost` to the DNS name and port of the TLS listener. The certificate must cover that name, or the IP address if you connect by IP. When your on-premises CA is outside the default trust store, mount its public PEM trust bundle on the Runner machine and set `TlsCertificates.ServerRootCaPath`.
+
+For mutual TLS, also mount the client certificate chain and its matching PEM private key. The listener must trust the CA that issued the client certificate. These fields belong under the transaction's `Temporal` configuration:
+
+```yaml
+Temporal:
+  TargetHost: temporal.internal:7233
+  Namespace: default
+  TaskQueue: qaas-native
+  ActivityName: Echo
+  ScheduleToCloseTimeoutMs: 120000
+  Tls: true
+  TlsCertificates:
+    ServerRootCaPath: /run/temporal/ca.pem
+    ClientCertificatePath: /run/temporal/client.pem
+    ClientPrivateKeyPath: /run/temporal/client.key
+```
+
+For server-authenticated TLS, omit both client fields. For default trust, omit `ServerRootCaPath`. The certificate settings require `Tls: true`. Supply file paths in YAML and grant the Runner process read access to the mounted files. Keep private-key contents in the mount. For a .NET worker, set `TemporalClientConnectOptions.Tls` to a `TlsOptions` instance. Its corresponding properties are `ServerRootCACert`, `ClientCert` and `ClientPrivateKey` and take PEM file bytes. Give the worker its own authorized client identity when the listener requires mTLS.
+
+For a local plaintext test with Temporal CLI 1.10.1, start a development service with standalone activities enabled:
 
 ```sh
 temporal server start-dev --ip 127.0.0.1 --port 7233 --dynamic-config-value activity.enableStandalone=true
@@ -502,6 +524,9 @@ A Warning identifies a local timeout or shutdown and the wait it interrupted. An
 
 | Observation | How to investigate |
 | --- | --- |
+| TLS certificate file or identity validation failed during setup | Check the named configuration field, its mount and read permissions. Use a PEM certificate chain and matching private key for mTLS. Keep the key out of diagnostic output. |
+| TLS server certificate is untrusted, expired, or has a hostname mismatch | Check the issuing CA bundle, validity dates, system clock, and whether the certificate covers the host in `TargetHost`. |
+| TLS connection closed while starting the activity | Check the listener address and its logs. A listener that requires mTLS can close the connection for a missing or rejected client certificate. Check the client chain and key and the listener's trusted client CAs. |
 | Local wait expired during start | Use the logged activity ID to check whether Temporal accepted the request. An acknowledgement can be lost. Runner sends one start per input and iteration. Rerunning the test creates new IDs. |
 | Local wait expired after acceptance, or Runner exited | Look up the activity ID and run ID. Accepted work can still finish under its remote timeout. For a slow activity, increase the local wait if the test needs its final result. |
 | Remote activity timeout | Check the reported timeout type and the queue's pollers. Verify that the worker uses the configured namespace and queue, then inspect execution duration and retries. |
