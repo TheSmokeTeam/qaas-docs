@@ -302,6 +302,9 @@ This index is generated from checked frontmatter summaries. Use the full-content
 - [OsExecuteCommandsInContainers Configurations Table View](/probes/availableProbes/OsExecuteCommandsInContainers/configuration/tableView/): Field-by-field reference for OsExecuteCommandsInContainers ProbeConfiguration keys, types, defaults and descriptions, generated from probes.schema.json.
 - [OsExecuteCommandsInContainers Configurations Yaml View](/probes/availableProbes/OsExecuteCommandsInContainers/configuration/yamlView/): Minimal YAML scaffold for OsExecuteCommandsInContainers ProbeConfiguration — copy, fill the blanks, drop into a Session step.
 - [OsExecuteCommandsInContainers](/probes/availableProbes/OsExecuteCommandsInContainers/overview/): Probe that Executes a command passed by the `cmd` string variable on every pod and container if passed to the function
+- [OsPodEndpointHealth Configurations Table View](/probes/availableProbes/OsPodEndpointHealth/configuration/tableView/): Reference page for OsPodEndpointHealth Configurations Table View.
+- [OsPodEndpointHealth Configurations Yaml View](/probes/availableProbes/OsPodEndpointHealth/configuration/yamlView/): Reference page for OsPodEndpointHealth Configurations Yaml View.
+- [OsPodEndpointHealth](/probes/availableProbes/OsPodEndpointHealth/overview/): Reference page for OsPodEndpointHealth.
 - [OsRestartPods Configurations Table View](/probes/availableProbes/OsRestartPods/configuration/tableView/): Field-by-field reference for OsRestartPods ProbeConfiguration keys, types, defaults and descriptions, generated from probes.schema.json.
 - [OsRestartPods Configurations Yaml View](/probes/availableProbes/OsRestartPods/configuration/yamlView/): Minimal YAML scaffold for OsRestartPods ProbeConfiguration — copy, fill the blanks, drop into a Session step.
 - [OsRestartPods](/probes/availableProbes/OsRestartPods/overview/): Probe that restarts all pods with configured labels in the configured namespace

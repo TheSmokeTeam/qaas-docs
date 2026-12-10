@@ -17708,6 +17708,49 @@ A Runner probe action invokes `IProbe.Run` once. It has no `Parallel` field or `
 
 Use probes for setup, checks and cleanup that match the hook's contract. Use [publishers](publishers.md#parallel-publishing) or [transactions](transactions.md#parallel-requests) for paced traffic. Action stages determine launch order and delays, not completion barriers; a setup probe in an earlier stage is not by itself a guarantee that it has completed before traffic starts. See [action concurrency](../overview.md#action-concurrency).
 
+## Check pod health over HTTP and TCP {: #pod-endpoint-health}
+
+`OsPodEndpointHealth` in QaaS.Common.Probes 1.6.0 uses one OpenShift login to look up the named pods. Runner needs permission to get pods in the namespace and network access to their pod IPs and ports. Supply the login placeholders from your runtime environment.
+
+This session checks a health endpoint on port 8080, a readiness endpoint on port 8081 and a TCP listener on port 9000. Set `PodName` to the actual pod name. Each list entry selects one protocol.
+
+```yaml
+Sessions:
+  - Name: CheckOrders
+    Probes:
+      - Name: WaitForOrders
+        Probe: OsPodEndpointHealth
+        ProbeConfiguration:
+          Openshift:
+            Cluster: ${OPENSHIFT_API}
+            Namespace: orders
+            Username: ${OPENSHIFT_USER}
+            Password: ${OPENSHIFT_PASSWORD}
+            AllowInvalidServerCertificates: false
+          SuccessMode: SameRound
+          Probes:
+            - PodName: orders-0
+              ContainerName: api
+              Scheme:
+                Http:
+                  Port: 8080
+                  Path: /health
+            - PodName: orders-0
+              Scheme:
+                Http:
+                  Port: 8081
+                  Path: /ready
+                  ExpectedStatusCodes: [200]
+            - PodName: orders-0
+              Scheme:
+                Tcp:
+                  Port: 9000
+```
+
+The health check accepts any 2xx response. The readiness check requires exactly 200. The TCP check passes when the connection opens. With `SameRound` (the default), all three must pass in one polling round. Use `Independent` to stop checking each endpoint after its first success.
+
+Each entry defaults to a 60-second deadline after login, a one-second request timeout and a 1,000 ms polling interval. If entries have different settings, `SameRound` uses the shortest deadline and the longest interval. `Independent` uses each entry’s own schedule. A missed deadline fails the probe action. See the [endpoint configuration table](../../../../../../probes/availableProbes/OsPodEndpointHealth/configuration/tableView.md) for HTTPS and all per-entry options.
+
 ## See also {: #see-also}
 
 - [Sessions](../overview.md)
@@ -18969,9 +19012,31 @@ Use a Temporal transaction to test **one registered activity per input**. For ex
 
 Runner 4.11.0 and Framework 1.9.0 include this transaction. The service must support standalone activities. An *activity* is a named function in a worker process. The worker polls a task queue in a namespace. Runner sends requests to the Temporal frontend, and the service dispatches them to that worker. Set `ActivityName` to the **registered name**, which can differ from the C# method name. Use the frontend's gRPC address in `TargetHost`; the web UI and the worker's own address serve different purposes.
 
-The transaction connects over plaintext gRPC. For a protected installation, supply an approved internal proxy that accepts this connection and handles the upstream security your frontend requires. Direct TLS, client certificates, bearer tokens and custom payload codecs have no transaction configuration fields. Confirm that the frontend or proxy permits starting standalone activities and reading their results in the selected namespace.
+Confirm that the frontend permits starting standalone activities and reading their results in the selected namespace. Omitting `Tls` selects plaintext gRPC for a local development frontend. For an encrypted connection, set `Tls: true` inside `Temporal`. The worker configures its own connection to the frontend.
 
-For a local test with Temporal CLI 1.10.1, start a development service with standalone activities enabled:
+#### Connect with TLS or mutual TLS
+
+With `Tls: true` alone, Runner verifies the frontend certificate against the SDK's default trust roots. Set `TargetHost` to the DNS name and port of the TLS listener. The certificate must cover that name, or the IP address if you connect by IP. When your on-premises CA is outside the default trust store, mount its public PEM trust bundle on the Runner machine and set `TlsCertificates.ServerRootCaPath`.
+
+For mutual TLS, also mount the client certificate chain with the client leaf certificate first and its matching unencrypted PEM private key. The listener must trust the CA that issued the client certificate. These fields belong under the transaction's `Temporal` configuration:
+
+```yaml
+Temporal:
+  TargetHost: temporal.internal:7233
+  Namespace: default
+  TaskQueue: qaas-native
+  ActivityName: Echo
+  ScheduleToCloseTimeoutMs: 120000
+  Tls: true
+  TlsCertificates:
+    ServerRootCaPath: /run/temporal/ca.pem
+    ClientCertificatePath: /run/temporal/client.pem
+    ClientPrivateKeyPath: /run/temporal/client.key
+```
+
+For server-authenticated TLS, omit both client fields. For default trust, omit `ServerRootCaPath`. The certificate settings require `Tls: true`. Supply file paths in YAML and grant the Runner process read access to the mounted files. Keep private-key contents in the mount. For a .NET worker, set `TemporalClientConnectOptions.Tls` to a `TlsOptions` instance. Its corresponding properties are `ServerRootCACert`, `ClientCert` and `ClientPrivateKey` and take PEM file bytes. Give the worker its own authorized client identity when the listener requires mTLS.
+
+For a local plaintext test with Temporal CLI 1.10.1, start a development service with standalone activities enabled:
 
 ```sh
 temporal server start-dev --ip 127.0.0.1 --port 7233 --dynamic-config-value activity.enableStandalone=true
@@ -19238,6 +19303,9 @@ A Warning identifies a local timeout or shutdown and the wait it interrupted. An
 
 | Observation | How to investigate |
 | --- | --- |
+| TLS certificate file or identity validation failed during setup | Check the named configuration field, its mount and read permissions. Use a PEM certificate chain and matching private key for mTLS. Keep the key out of diagnostic output. |
+| TLS server certificate is untrusted, expired, or has a hostname mismatch | Check the issuing CA bundle, validity dates, system clock, and whether the certificate covers the host in `TargetHost`. |
+| TLS connection closed while starting the activity | Check the listener address and its logs. A listener that requires mTLS can close the connection for a missing or rejected client certificate. Check the client chain and key and the listener's trusted client CAs. |
 | Local wait expired during start | Use the logged activity ID to check whether Temporal accepted the request. An acknowledgement can be lost. Runner sends one start per input and iteration. Rerunning the test creates new IDs. |
 | Local wait expired after acceptance, or Runner exited | Look up the activity ID and run ID. Accepted work can still finish under its remote timeout. For a slow activity, increase the local wait if the test needs its final result. |
 | Remote activity timeout | Check the reported timeout type and the queue's pollers. Verify that the worker uses the configured namespace and queue, then inspect execution duration and retries. |

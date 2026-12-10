@@ -18412,6 +18412,186 @@ That means the behavior is unchanged for every run: the probe uses only the valu
 - [Probes](../../index.md)
 
 
+## OsPodEndpointHealth Configurations Table View
+
+Source: /probes/availableProbes/OsPodEndpointHealth/configuration/tableView/
+Type: reference
+Applies to: probes
+Summary: Reference page for OsPodEndpointHealth Configurations Table View.
+
+# OsPodEndpointHealth Configurations Table View
+
+> TL;DR — Use this generated field table to check property paths, types, required status, defaults, and descriptions.
+
+## When to use {: #when-to-use}
+
+Use this page when you need the exact field path or value type for a hook configuration before editing YAML.
+
+## YAML configuration {: #yaml-configuration}
+
+The table below mirrors the schema used by the YAML scaffold page. Nested rows use dotted paths and `[]` for list items.
+
+| Property Path | Type | Required | Default | Description |
+| ------------- | ---- | -------- | ------- | ----------- |
+| `ProbeConfiguration` | `object or string` | &#10006 |  |  |
+| `ProbeConfiguration.SuccessMode` | `one of [SameRound / Independent]` | &#10006 |  | SameRound (default) requires all endpoints to pass in one round, using the shortest deadline and longest interval. Independent polls each endpoint on its own schedule until its first success. Both modes require every endpoint to pass. |
+| `ProbeConfiguration.UseGlobalDict` | `string or true/false` | &#10006 | `False` | When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied. |
+| `ProbeConfiguration.Probes` | `list or string` | &#10004 |  | One or more pod endpoints to check using the shared OpenShift connection. |
+| `ProbeConfiguration.Probes[]` | `object or string` | &#10006 |  |  |
+| `ProbeConfiguration.Probes[].PodName` | `string` | &#10004 |  | Name of the pod in Openshift.Namespace. |
+| `ProbeConfiguration.Probes[].ContainerName` | `string or null` | &#10006 |  | Optional application container to verify. All containers share the pod IP. |
+| `ProbeConfiguration.Probes[].PollIntervalMs` | `integer or string` | &#10006 | `1000` | Delay in milliseconds between unsuccessful attempts. SameRound uses the longest interval. |
+| `ProbeConfiguration.Probes[].RequestTimeoutSeconds` | `integer or string` | &#10006 | `1` | Seconds allowed for one HTTP request or TCP connection, bounded by the polling deadline. |
+| `ProbeConfiguration.Probes[].TimeoutSeconds` | `integer or string` | &#10006 | `60` | Polling deadline in seconds after authentication. SameRound uses the shortest deadline. |
+| `ProbeConfiguration.Probes[].Scheme` | `object or string` | &#10004 |  | Configure exactly one endpoint, Http or Tcp. |
+| `ProbeConfiguration.Probes[].Scheme.Http` | `object or string` | &#10006 |  | Send an HTTP GET to the pod IP. Enable UseTls for HTTPS. |
+| `ProbeConfiguration.Probes[].Scheme.Http.Port` | `integer or string` | &#10004 |  | Numeric port on the pod IP, from 1 to 65535. |
+| `ProbeConfiguration.Probes[].Scheme.Http.Path` | `string or null` | &#10006 | `/` | HTTP request path and optional query string. Defaults to /. |
+| `ProbeConfiguration.Probes[].Scheme.Http.UseTls` | `string or true/false` | &#10006 | `False` | Use HTTPS and validate the application certificate for the pod IP. |
+| `ProbeConfiguration.Probes[].Scheme.Http.ExpectedStatusCodes` | `list or string or null` | &#10006 |  | HTTP response codes (100–599) that pass. Omit to accept any 2xx. An explicit list replaces this range. |
+| `ProbeConfiguration.Probes[].Scheme.Http.ExpectedStatusCodes[]` | `integer or string` | &#10006 |  |  |
+| `ProbeConfiguration.Probes[].Scheme.Tcp` | `object or string` | &#10006 |  | Open a TCP connection to the pod IP. A successful connect passes the check. |
+| `ProbeConfiguration.Probes[].Scheme.Tcp.Port` | `integer or string` | &#10004 |  | Numeric port on the pod IP, from 1 to 65535. |
+| `ProbeConfiguration.Openshift` | `object or string` | &#10004 |  | The openshift environment to perform action in |
+| `ProbeConfiguration.Openshift.Cluster` | `string` | &#10004 |  | The openshift cluster api |
+| `ProbeConfiguration.Openshift.Namespace` | `string` | &#10004 |  | The openshift namespace the application is at |
+| `ProbeConfiguration.Openshift.Password` | `string` | &#10004 |  | Password of the username with access to the openshift namespace and application |
+| `ProbeConfiguration.Openshift.Username` | `string` | &#10004 |  | Username with access to the openshift namespace and application |
+| `ProbeConfiguration.Openshift.AllowInvalidServerCertificates` | `string or true/false` | &#10006 | `True` | Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation. |
+
+## Edge cases {: #edge-cases}
+
+- Empty default cells mean the schema does not define a default value for that field.
+- Required status applies to the immediate parent object shown by the property path.
+
+## See also {: #see-also}
+
+- [YAML scaffold](yamlView.md)
+- [Overview](../overview.md)
+
+
+## OsPodEndpointHealth Configurations Yaml View
+
+Source: /probes/availableProbes/OsPodEndpointHealth/configuration/yamlView/
+Type: reference
+Applies to: probes
+Summary: Reference page for OsPodEndpointHealth Configurations Yaml View.
+
+# OsPodEndpointHealth Configurations Yaml View
+
+> TL;DR — Copy this schema-derived YAML scaffold, replace placeholder values, and use the table view for field descriptions.
+
+## When to use {: #when-to-use}
+
+Use this page when you need a starting YAML shape for this hook configuration and want all generated fields in one block.
+
+## YAML configuration {: #yaml-configuration}
+
+The scaffold follows the generated schema order. String placeholders are quoted, optional lists render as `[]`, and numeric placeholders use schema minimums when they exist.
+
+## Minimal example {: #minimal-example}
+
+```yaml
+ProbeConfiguration:
+  SuccessMode: 'SameRound'
+  UseGlobalDict: False
+  Probes:
+    - PodName: 'value'
+      ContainerName: 'value'
+      PollIntervalMs: 1000
+      RequestTimeoutSeconds: 1
+      TimeoutSeconds: 60
+      Scheme:
+        Http:
+          Port: 1
+          Path: '/'
+          UseTls: False
+          ExpectedStatusCodes:
+            - 0
+        Tcp:
+          Port: 1
+  Openshift:
+    Cluster: 'value'
+    Namespace: 'value'
+    Password: 'value'
+    Username: 'value'
+    AllowInvalidServerCertificates: True
+```
+
+## Realistic example {: #realistic-example}
+
+Start with the minimal scaffold, replace placeholder values with project values, and combine it with the surrounding hook entry shown on the overview page.
+
+## Edge cases {: #edge-cases}
+
+- Optional arrays are emitted as `[]`; add entries only when the hook needs that collection.
+- Placeholder-style strings are quoted so YAML parsers keep them as scalar values.
+
+## See also {: #see-also}
+
+- [Configuration table](tableView.md)
+- [Overview](../overview.md)
+
+
+## OsPodEndpointHealth
+
+Source: /probes/availableProbes/OsPodEndpointHealth/overview/
+Type: reference
+Applies to: probes
+Summary: Reference page for OsPodEndpointHealth.
+
+# OsPodEndpointHealth
+
+> TL;DR — Waits for configured HTTP, HTTPS or TCP endpoints on OpenShift pods using the shared OpenShift login. Configure one Http or Tcp record per endpoint. HTTP accepts any 2xx response by default. TCP passes when the connection opens. SameRound requires every endpoint to pass in one concurrent round. Independent stops each endpoint on its first success. A missed deadline fails the session action. Runner needs permission to get the pods and network access to their IPs and ports. Choose one branch from the YAML scaffold for each entry, for example Scheme: { Http: { Port: 8080, Path: /ready } } or Scheme: { Tcp: { Port: 6379 } }.
+
+## When to use {: #when-to-use}
+
+Waits for HTTP, HTTPS or TCP endpoints on named pods. Runner uses its shared OpenShift login to read the pod IP, then connects directly to each configured port. Grant the account permission to get pods in the namespace and allow Runner network access to those IPs and ports.
+
+## YAML configuration {: #yaml-configuration}
+
+Use the hook name in the matching runtime section, then place hook-specific fields under the configuration object shown in the examples below.
+
+## Minimal example {: #minimal-example}
+
+```yaml
+Sessions:
+  - Name: CheckOrders
+    Probes:
+      - Name: WaitForReadiness
+        Probe: OsPodEndpointHealth
+        ProbeConfiguration:
+          Openshift:
+            Cluster: https://api.cluster.local:6443
+            Namespace: orders
+            Username: docs-user
+            Password: docs-password
+          Probes:
+            - PodName: orders-0
+              Scheme:
+                Http:
+                  Port: 8081
+                  Path: /ready
+```
+
+## Realistic example {: #realistic-example}
+
+The example waits up to 60 seconds for a 2xx response on the readiness port. For a separate health path or TCP listener, add a list entry with its own port and exactly one of `Scheme.Http` or `Scheme.Tcp`. An explicit `ExpectedStatusCodes` list replaces the HTTP default. A TCP check passes when the connection opens.
+
+Use `SameRound` (the default) to require all checks to pass together. It uses the shortest deadline and longest polling interval among the entries. Use `Independent` to stop polling each endpoint when it first passes. Both modes fail the action if an endpoint misses its deadline.
+
+## Edge cases {: #edge-cases}
+
+- Missing required configuration keys fail schema validation before the hook runs.
+- Keep hook names and referenced session or data-source names aligned with the surrounding YAML.
+
+## See also {: #see-also}
+
+- [Configuration table](configuration/tableView.md)
+- [YAML scaffold](configuration/yamlView.md)
+- [Probes](../../index.md)
+
+
 ## OsRestartPods Configurations Table View
 
 Source: /probes/availableProbes/OsRestartPods/configuration/tableView/
