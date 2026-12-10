@@ -12,11 +12,11 @@ summary: "Reference page for OsPodEndpointHealth."
 
 # OsPodEndpointHealth
 
-> TL;DR — Waits for configured HTTP, HTTPS or TCP endpoints on OpenShift pods using the shared OpenShift login. Configure one Http or Tcp record per endpoint. HTTP accepts any 2xx response by default. TCP passes when the connection opens. SameRound requires every endpoint to pass in one concurrent round. Independent stops each endpoint on its first success. A missed deadline fails the session action. Runner needs permission to get the pods and network access to their IPs and ports. Choose one branch from the YAML scaffold for each entry, for example Scheme: { Http: { Port: 8080, Path: /ready } } or Scheme: { Tcp: { Port: 6379 } }.
+> TL;DR — Waits for HTTP, HTTPS or TCP endpoints on named or label-selected pods using the shared OpenShift login. Set ApplicationLabels (for example [app=orders]) to list pods matching any selector. Omit PodName from entries to apply each endpoint to every match. Omit Probes as well to read each container's readiness and liveness checks from the pod spec. Discovery requires exactly HTTP 200 or a successful TCP connect. Discovered HTTPS probes skip server certificate verification, as kubelet does. Explicit HTTPS endpoints validate the certificate. Named container ports and HTTP headers are supported. Exec, gRPC and custom network hosts cannot verify HTTP/TCP health on the pod IP. At least one matching pod and one check per pod are required. Configure one Http or Tcp record per endpoint. HTTP accepts any 2xx response by default. TCP passes when the connection opens. SameRound requires every endpoint to pass in one concurrent round. Independent stops each endpoint after its first success. With ApplicationLabels, replacement pods must pass their own checks. A missed deadline fails the session action. Runner needs permission to get named pods or list pods by label, and network access to their IPs and ports. The YAML scaffold shows all options. Choose a targeting mode and one scheme per entry. Omit ExpectedStatusCodes to accept any 2xx, or supply codes from 100 through 599. Example schemes are Scheme: { Http: { Port: 8080, Path: /ready } } or Scheme: { Tcp: { Port: 6379 } }.
 
 ## When to use {: #when-to-use}
 
-Waits for HTTP, HTTPS or TCP endpoints on named pods. Runner uses its shared OpenShift login to read the pod IP, then connects directly to each configured port. Grant the account permission to get pods in the namespace and allow Runner network access to those IPs and ports.
+Use this probe when a later session step needs an application endpoint to accept traffic. The example checks one named pod through the shared OpenShift connection.
 
 ## YAML configuration {: #yaml-configuration}
 

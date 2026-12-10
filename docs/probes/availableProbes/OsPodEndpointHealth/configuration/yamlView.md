@@ -26,11 +26,15 @@ The scaffold follows the generated schema order. String placeholders are quoted,
 
 ```yaml
 ProbeConfiguration:
+  IntervalBetweenDesiredStateChecksMs: 1000
   SuccessMode: 'SameRound'
+  TimeoutWaitForDesiredStateSeconds: 60
   UseGlobalDict: False
+  ApplicationLabels:
+    - 'value'
   Probes:
-    - PodName: 'value'
-      ContainerName: 'value'
+    - ContainerName: 'value'
+      PodName: 'value'
       PollIntervalMs: 1000
       RequestTimeoutSeconds: 1
       TimeoutSeconds: 60

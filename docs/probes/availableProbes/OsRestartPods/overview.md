@@ -12,7 +12,7 @@ summary: "Probe that restarts all pods with configured labels in the configured 
 
 # OsRestartPods
 
-> TL;DR — Probe that restarts all pods with configured labels in the configured namespace
+> TL;DR — Restarts pods matching any ApplicationLabels selector in the configured namespace. Set WaitForPodEndpointHealth to true to require every desired Deployment or StatefulSet replica to be Ready and pass its declared readiness and liveness HTTP (exactly 200) or TCP checks in one round. The UID of a deleted pod cannot satisfy the wait. This mode fails on timeout, an empty initial selection, unsupported controllers or probes, and missing RBAC. Runner needs pod list/delete, workload get, ReplicaSet get/list for Deployments, and network access to pod IPs. The default is false.
 
 ## When to use {: #when-to-use}
 
