@@ -63,7 +63,7 @@ Use this page when you need the focused member list, signatures, and source note
     
     **Docstring**
     
-    Sets the configuration currently stored on the Runner transaction builder instance.
+    Selects the transaction protocol and replaces any previous protocol configuration.
     
     Stores settings on this builder for validation and action construction.
 

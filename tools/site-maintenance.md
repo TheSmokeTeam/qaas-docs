@@ -172,7 +172,7 @@ The image prebuilds the static site during `docker build` and the runtime image 
 
 ## ZIM
 
-The documentation validation workflow produces a three-file offline bundle: the version-independent OpenZIM asset `qaas-docs.zim`, its machine-readable `qaas-docs-zim-provenance.json`, and `qaas-docs-image.tgz`, a saved Docker image tagged `qaas-docs:latest`. The ZIM metadata is fixed to name `QaaS Documantation`, title `Complete QaaS Documantation`, and a `YYYY-MM-DD` description identifying the UTC date to which the docs were updated. CI validates the contract, smoke-tests the ZIM with `kiwix-serve`, verifies the compressed image archive, and attaches all three files to tag releases.
+The documentation validation workflow produces a three-file offline bundle: the version-independent OpenZIM asset `qaas-docs.zim`, its machine-readable `qaas-docs-zim-provenance.json`, and `qaas-docs-image.tgz`, a saved Docker image. Stable tag releases and branch validation archives use `qaas-docs:latest`. A prerelease archive loads as `qaas-docs:<release-tag>`, for example `qaas-docs:2.7.0-beta.1`. Prerelease tags also publish the versioned Docker Hub image and create a GitHub prerelease. Stable tags retain the registry and GitHub `latest` references. The ZIM metadata is fixed to name `QaaS Documantation`, title `Complete QaaS Documantation`, and a `YYYY-MM-DD` description identifying the UTC date to which the docs were updated. CI validates the contract, smoke-tests the ZIM with `kiwix-serve`, verifies the compressed image archive, and attaches all three files to tag releases.
 
 Build a ZIM locally after installing the MkDocs dependencies:
 

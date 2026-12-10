@@ -65,7 +65,19 @@ env:
 jobs:
   build-site:
     runs-on: ubuntu-latest
+    outputs:
+      promote_latest: ${{ steps.release-channel.outputs.promote_latest }}
     steps:
+      - name: Select release channel
+        id: release-channel
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/master || "$GITHUB_REF" =~ ^refs/tags/v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "promote_latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "promote_latest=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -194,12 +206,14 @@ jobs:
           done
           test "$ok" -eq 1
 
-      - name: Build latest docs image archive
+      - name: Build release docs image archive
         shell: bash
+        env:
+          IMAGE_TAG: ${{ needs.build-site.outputs.promote_latest == 'true' && 'latest' || github.ref_name }}
         run: |
           set -euo pipefail
-          docker build --tag qaas-docs:latest .
-          docker image save qaas-docs:latest | gzip --best > qaas-docs-image.tgz
+          docker build --tag "qaas-docs:${IMAGE_TAG}" .
+          docker image save "qaas-docs:${IMAGE_TAG}" | gzip --best > qaas-docs-image.tgz
           gzip --test qaas-docs-image.tgz
 
       - name: Upload ZIM artifact
@@ -220,7 +234,8 @@ jobs:
             qaas-docs-zim-provenance.json
             qaas-docs-image.tgz
           fail_on_unmatched_files: true
-          make_latest: true
+          prerelease: ${{ needs.build-site.outputs.promote_latest != 'true' }}
+          make_latest: ${{ needs.build-site.outputs.promote_latest }}
 
   publish-docker-image:
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
@@ -246,6 +261,8 @@ jobs:
       - name: Set Docker tags
         if: steps.docker-secrets.outputs.enabled == 'true'
         id: docker-tags
+        env:
+          PROMOTE_LATEST: ${{ needs.build-site.outputs.promote_latest }}
         shell: bash
         run: |
           username="${{ secrets.DOCKER_USERNAME || secrets.DOCKERHUB_USERNAME }}"
@@ -261,7 +278,7 @@ jobs:
             echo "value<<EOF"
             echo "${image}:${GITHUB_REF_NAME}"
             echo "${image}:sha-${GITHUB_SHA}"
-            if [[ "$GITHUB_REF" == refs/tags/* || "$GITHUB_REF" == refs/heads/master ]]; then
+            if [[ "$PROMOTE_LATEST" == true ]]; then
               echo "${image}:latest"
             fi
             echo "EOF"

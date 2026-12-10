@@ -572,6 +572,24 @@ The table below mirrors the schema used by the YAML scaffold page. Nested rows u
 | `Sessions[].Transactions[].OutputDeserialize.SpecificType.AssemblyName` | `string or null` | &#10006 |  | The name of the assembly the type is located in, If no value is given by default tries to take the entry assembly |
 | `Sessions[].Transactions[].Parallel` | `object or string` | &#10006 |  | Optional worker limit for this transaction. Omit for sequential execution. Workers share the transactor, and completion order is not guaranteed. |
 | `Sessions[].Transactions[].Parallel.Parallelism` | `integer or string` | &#10004 |  | Maximum concurrent workers within one publisher or transaction action. A chunk publisher assigns one chunk to each worker. Each action uses its own worker limit; protocol connection limits can further serialize operations. |
+| `Sessions[].Transactions[].Temporal` | `object or string` | &#10006 |  | Starts one named standalone Temporal activity per input and waits for its decoded result |
+| `Sessions[].Transactions[].Temporal.ActivityName` | `string` | &#10004 |  | Registered activity name. |
+| `Sessions[].Transactions[].Temporal.Namespace` | `string` | &#10004 |  | Temporal namespace containing the activity. |
+| `Sessions[].Transactions[].Temporal.ScheduleToCloseTimeoutMs` | `integer or string` | &#10004 |  | Remote timeout in milliseconds, including queueing and retries. |
+| `Sessions[].Transactions[].Temporal.TargetHost` | `string` | &#10004 |  | Temporal service address, including port. |
+| `Sessions[].Transactions[].Temporal.TaskQueue` | `string` | &#10004 |  | Task queue polled by the customer worker. |
+| `Sessions[].Transactions[].Temporal.Tls` | `string or true/false` | &#10006 | False | Enable TLS for the Temporal connection. Defaults to plaintext. |
+| `Sessions[].Transactions[].Temporal.S3` | `object or string` | &#10006 |  | Optional external payload storage shared with the worker. |
+| `Sessions[].Transactions[].Temporal.S3.AccessKey` | `string` | &#10004 |  | S3 account access key |
+| `Sessions[].Transactions[].Temporal.S3.Region` | `string` | &#10004 |  | Required signing region for the Temporal S3 endpoint. |
+| `Sessions[].Transactions[].Temporal.S3.SecretKey` | `string` | &#10004 |  | S3 account secret access key |
+| `Sessions[].Transactions[].Temporal.S3.ServiceURL` | `string` | &#10004 |  | S3 service url |
+| `Sessions[].Transactions[].Temporal.S3.StorageBucket` | `string` | &#10004 |  | Name of S3 bucket |
+| `Sessions[].Transactions[].Temporal.S3.ForcePathStyle` | `string or true/false` | &#10006 | True | When true, requests will always use path style addressing |
+| `Sessions[].Transactions[].Temporal.TlsCertificates` | `object or string` | &#10006 |  | Optional PEM files for custom trust and mutual TLS. Requires Tls to be enabled. |
+| `Sessions[].Transactions[].Temporal.TlsCertificates.ClientCertificatePath` | `string or null` | &#10006 |  | PEM client certificate chain. Requires ClientPrivateKeyPath. |
+| `Sessions[].Transactions[].Temporal.TlsCertificates.ClientPrivateKeyPath` | `string or null` | &#10006 |  | PEM client private key. Requires ClientCertificatePath. |
+| `Sessions[].Transactions[].Temporal.TlsCertificates.ServerRootCaPath` | `string or null` | &#10006 |  | Optional PEM file containing trusted server root certificates. |
 
 ## Edge cases {: #edge-cases}
 
