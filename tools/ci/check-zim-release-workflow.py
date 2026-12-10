@@ -97,7 +97,12 @@ def validate_builder() -> None:
 
 
 def validate_common_zim_job(
-    job: dict[str, Any], workflow_path: Path, build_step_name: str, smoke_step_name: str
+    job: dict[str, Any],
+    workflow_path: Path,
+    build_step_name: str,
+    smoke_step_name: str,
+    archive_step_name: str,
+    archive_image: str,
 ) -> None:
     build_step = get_step(job, workflow_path, build_step_name)
     build_run = str(build_step.get("run", ""))
@@ -115,11 +120,11 @@ def validate_common_zim_job(
     if "/content/qaas-docs/qaas-docs/qaas/index.html" not in smoke_run:
         fail(workflow_path, "build-zim smoke test must fetch a rendered page from qaas-docs")
 
-    image_step = get_step(job, workflow_path, "Build latest docs image archive")
+    image_step = get_step(job, workflow_path, archive_step_name)
     image_run = str(image_step.get("run", ""))
     for fragment in (
-        "docker build --tag qaas-docs:latest .",
-        "docker image save qaas-docs:latest",
+        f"docker build --tag {archive_image} .",
+        f"docker image save {archive_image}",
         "gzip --best > qaas-docs-image.tgz",
         "gzip --test qaas-docs-image.tgz",
     ):
@@ -148,12 +153,25 @@ def validate_primary_workflow() -> None:
     if job.get("permissions", {}).get("contents") != "write":
         fail(PRIMARY_WORKFLOW, "build-zim needs contents: write for release assets")
 
-    validate_common_zim_job(job, PRIMARY_WORKFLOW, "Build ZIM", "Smoke-test ZIM")
+    validate_common_zim_job(
+        job,
+        PRIMARY_WORKFLOW,
+        "Build ZIM",
+        "Smoke-test ZIM",
+        "Build release docs image archive",
+        '"qaas-docs:${IMAGE_TAG}"',
+    )
     release_step = get_step(job, PRIMARY_WORKFLOW, "Attach ZIM to GitHub release")
     if "softprops/action-gh-release@" not in str(release_step.get("uses", "")):
         fail(PRIMARY_WORKFLOW, "build-zim must attach assets to the tag release")
+    release_settings = release_step.get("with", {})
+    channel = "needs.build-site.outputs.promote_latest"
+    if release_settings.get("make_latest") != "${{ " + channel + " }}":
+        fail(PRIMARY_WORKFLOW, "GitHub latest must follow the release channel")
+    if release_settings.get("prerelease") != "${{ " + channel + " != 'true' }}":
+        fail(PRIMARY_WORKFLOW, "non-stable tags must create a GitHub prerelease")
     require_paths(
-        release_step.get("with", {}).get("files", ""),
+        release_settings.get("files", ""),
         PRIMARY_WORKFLOW,
         "GitHub release",
     )
@@ -167,6 +185,8 @@ def validate_docs_workflow() -> None:
         DOCS_WORKFLOW,
         "Build ZIM via configured zim-tools image",
         "Smoke-test ZIM with configured kiwix-serve image",
+        "Build latest docs image archive",
+        "qaas-docs:latest",
     )
 
 
