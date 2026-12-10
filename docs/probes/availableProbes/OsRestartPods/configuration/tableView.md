@@ -26,9 +26,10 @@ The table below mirrors the schema used by the YAML scaffold page. Nested rows u
 | ------------- | ---- | -------- | ------- | ----------- |
 | `ProbeConfiguration` | `object or string` | &#10006 |  |  |
 | `ProbeConfiguration.IntervalBetweenDesiredStateChecksMs` | `integer or string` | &#10006 | `1000` | The interval in milliseconds between every check of the pod's state (if they are ready yet) |
-| `ProbeConfiguration.TimeoutWaitForDesiredStateSeconds` | `integer or string` | &#10006 | `300` | The timeout in seconds for waiting for the pods to stop restarting, when timeout is reached an error log is raised and the code continues to run |
+| `ProbeConfiguration.TimeoutWaitForDesiredStateSeconds` | `integer or string` | &#10006 | `300` | Restart deadline in seconds. By default expiry logs an error and continues. With WaitForPodEndpointHealth enabled, expiry fails the action. |
 | `ProbeConfiguration.UseGlobalDict` | `string or true/false` | &#10006 | `False` | When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied. |
-| `ProbeConfiguration.ApplicationLabels` | `list or string` | &#10004 |  | A list of the k8s labels of the pods to execute the command in, for example: app=test |
+| `ProbeConfiguration.WaitForPodEndpointHealth` | `string or true/false` | &#10006 | `False` | Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. The rollout timeout and polling interval apply. The default is false. |
+| `ProbeConfiguration.ApplicationLabels` | `list or string` | &#10004 |  | Pod label selectors in the configured OpenShift namespace, for example app=orders. Each pod matching any selector is restarted once. |
 | `ProbeConfiguration.ApplicationLabels[]` | `string` | &#10006 |  |  |
 | `ProbeConfiguration.Openshift` | `object or string` | &#10004 |  | The openshift environment to perform action in |
 | `ProbeConfiguration.Openshift.Cluster` | `string` | &#10004 |  | The openshift cluster api |

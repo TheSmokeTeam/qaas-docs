@@ -10887,8 +10887,7 @@
                       ],
                       "pattern": "\\$\\{.*\\}",
                       "required": [
-                        "Openshift",
-                        "Probes"
+                        "Openshift"
                       ],
                       "properties": {
                         "UseGlobalDict": {
@@ -10944,9 +10943,10 @@
                         "Probes": {
                           "type": [
                             "array",
+                            "null",
                             "string"
                           ],
-                          "description": "One or more pod endpoints to check using the shared OpenShift connection.",
+                          "description": "Explicit endpoints to check on each target. With ApplicationLabels, omit Probes to discover HTTP(S) and TCP readiness and liveness checks on containers and restartable init containers. Discovery requires at least one supported check per pod.",
                           "pattern": "\\$\\{.*\\}",
                           "minItems": 1,
                           "items": {
@@ -10956,13 +10956,15 @@
                             ],
                             "pattern": "\\$\\{.*\\}",
                             "required": [
-                              "PodName",
                               "Scheme"
                             ],
                             "properties": {
                               "PodName": {
-                                "type": "string",
-                                "description": "Name of the pod in Openshift.Namespace."
+                                "type": [
+                                  "null",
+                                  "string"
+                                ],
+                                "description": "Without ApplicationLabels, specify the name of the pod in Openshift.Namespace."
                               },
                               "ContainerName": {
                                 "type": [
@@ -10984,7 +10986,7 @@
                                       "object",
                                       "string"
                                     ],
-                                    "description": "Send an HTTP GET to the pod IP. Enable UseTls for HTTPS.",
+                                    "description": "Send an HTTP GET to the pod IP. Enable UseTls for HTTPS with server certificate validation.",
                                     "pattern": "\\$\\{.*\\}",
                                     "required": [
                                       "Port"
@@ -11103,9 +11105,46 @@
                             }
                           }
                         },
+                        "ApplicationLabels": {
+                          "type": [
+                            "array",
+                            "null",
+                            "string"
+                          ],
+                          "description": "Pod label selectors in Openshift.Namespace. Matches any selector and checks each matching pod once. Omit PodName from endpoint entries; omit Probes to discover readiness and liveness checks (HTTP 200 or TCP).",
+                          "pattern": "\\$\\{.*\\}",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Deadline in seconds for label-based discovery when Probes is omitted. Explicit endpoint entries use their own TimeoutSeconds.",
+                          "format": "int32",
+                          "default": 60,
+                          "maximum": 2147483647.0,
+                          "minimum": 1.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Polling interval in milliseconds for label-based discovery when Probes is omitted.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 1.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
                         "SuccessMode": {
                           "type": "string",
-                          "description": "SameRound (default) requires all endpoints to pass in one round, using the shortest deadline and longest interval. Independent polls each endpoint on its own schedule until its first success. Both modes require every endpoint to pass.",
+                          "description": "SameRound (default) requires all endpoints to pass in one round, using the shortest deadline and longest interval. Independent polls each endpoint on its own schedule until its first success. With ApplicationLabels, a replacement pod must pass its own checks. Both modes require every endpoint to pass.",
                           "x-enumNames": [
                             "SameRound",
                             "Independent"
@@ -11199,12 +11238,21 @@
                             }
                           }
                         },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. The rollout timeout and polling interval apply. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
                         "ApplicationLabels": {
                           "type": [
                             "array",
                             "string"
                           ],
-                          "description": "A list of the k8s labels of the pods to execute the command in, for example: app=test",
+                          "description": "Pod label selectors in the configured OpenShift namespace, for example app=orders. Each pod matching any selector is restarted once.",
                           "pattern": "\\$\\{.*\\}",
                           "items": {
                             "type": "string"
@@ -11227,7 +11275,7 @@
                             "integer",
                             "string"
                           ],
-                          "description": "The timeout in seconds for waiting for the pods to stop restarting, when timeout is reached an error log is raised and the code continues to run",
+                          "description": "Restart deadline in seconds. By default expiry logs an error and continues. With WaitForPodEndpointHealth enabled, expiry fails the action.",
                           "format": "int32",
                           "default": 300,
                           "maximum": 2147483647.0,
@@ -11346,6 +11394,15 @@
                               "pattern": "\\$\\{.*\\}"
                             }
                           }
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. The rollout timeout and polling interval apply. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
                         },
                         "DesiredNumberOfPods": {
                           "type": [
@@ -11468,6 +11525,15 @@
                               "pattern": "\\$\\{.*\\}"
                             }
                           }
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. The rollout timeout and polling interval apply. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
                         },
                         "DesiredNumberOfPods": {
                           "type": [

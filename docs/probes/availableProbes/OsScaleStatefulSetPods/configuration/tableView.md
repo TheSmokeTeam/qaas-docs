@@ -30,6 +30,7 @@ The table below mirrors the schema used by the YAML scaffold page. Nested rows u
 | `ProbeConfiguration.IntervalBetweenDesiredStateChecksMs` | `integer or string` | &#10006 | `1000` | Interval in milliseconds between desired-state checks. |
 | `ProbeConfiguration.TimeoutWaitForDesiredStateSeconds` | `integer or string` | &#10006 | `300` | Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException. |
 | `ProbeConfiguration.UseGlobalDict` | `string or true/false` | &#10006 | `False` | When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied. |
+| `ProbeConfiguration.WaitForPodEndpointHealth` | `string or true/false` | &#10006 | `False` | Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. The rollout timeout and polling interval apply. The default is false. |
 | `ProbeConfiguration.Openshift` | `object or string` | &#10004 |  | The openshift environment to perform action in |
 | `ProbeConfiguration.Openshift.Cluster` | `string` | &#10004 |  | The openshift cluster api |
 | `ProbeConfiguration.Openshift.Namespace` | `string` | &#10004 |  | The openshift namespace the application is at |
