@@ -589,7 +589,7 @@ The functions on this page are grouped by responsibility so related operations s
     
     **Docstring**
     
-    Sets the configuration currently stored on the Runner transaction builder instance.
+    Selects the transaction protocol and replaces any previous protocol configuration.
     
     Stores settings on this builder for validation and action construction.
 

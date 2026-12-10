@@ -665,6 +665,10 @@ nav:
                   - General: framework/functions/contexts-sections/general.md
               - Enumerables: framework/functions/enumerables.md
               - Placeholders: framework/functions/placeholders.md
+              - Protocols:
+                  - Overview: framework/functions/protocols.md
+                  - Collection helpers: framework/functions/protocols-sections/collection-helpers.md
+                  - General: framework/functions/protocols-sections/general.md
               - Updates: framework/functions/updates.md
               - YAML: framework/functions/yaml.md
           - Extension Methods:
