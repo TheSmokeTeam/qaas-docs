@@ -12,7 +12,7 @@ summary: "Probe that changes the environment variables of a statefulSet"
 
 # OsChangeStatefulSetEnvVars
 
-> TL;DR — Probe that changes the environment variables of a statefulSet
+> TL;DR — Adds, updates or removes environment variables in the named StatefulSet. Omit ContainerName to edit all containers. Set ReplicaSetName to the StatefulSet name. By default the probe waits for the workload rollout. Set WaitForPodEndpointHealth to true to also require every desired replica to be Ready and pass its declared HTTP(S) (status 200) or TCP readiness and liveness checks in one round. The default is false. Runner needs workload get/update access. Endpoint checks also require pod list access, network access to pod IPs. TimeoutWaitForDesiredStateSeconds covers both stages. Recovery is saved after success.
 
 ## When to use {: #when-to-use}
 

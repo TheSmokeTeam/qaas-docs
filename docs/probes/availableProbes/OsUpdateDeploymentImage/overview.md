@@ -12,7 +12,7 @@ summary: "Updates the image of one container in a Kubernetes or OpenShift deploy
 
 # OsUpdateDeploymentImage
 
-> TL;DR — Updates the image of one container in a Kubernetes or OpenShift deployment.
+> TL;DR — Sets DesiredImage on ContainerName in the named Deployment. Set ReplicaSetName to the Deployment name. By default the probe waits for the workload rollout. Set WaitForPodEndpointHealth to true to also require every desired replica to be Ready and pass its declared HTTP(S) (status 200) or TCP readiness and liveness checks in one round. The default is false. Runner needs workload get/update access. Endpoint checks also require pod list access, network access to pod IPs and ReplicaSet list access. TimeoutWaitForDesiredStateSeconds covers both stages. Recovery is saved after success.
 
 ## When to use {: #when-to-use}
 

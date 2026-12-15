@@ -6989,17 +6989,27 @@
                         "MsSqlDataBaseTablesTruncate",
                         "OracleSqlDataBaseTablesTruncate",
                         "OsChangeDeploymentEnvVars",
+                        "OsChangeDeploymentEnvVarsAndRestart",
                         "OsChangeStatefulSetEnvVars",
+                        "OsChangeStatefulSetEnvVarsAndRestart",
                         "OsEditYamlConfigMap",
+                        "OsEditYamlConfigMapAndRestart",
                         "OsExecuteCommandsInContainers",
+                        "OsPatchObjectAndRestart",
                         "OsPodEndpointHealth",
                         "OsRestartPods",
                         "OsScaleDeploymentPods",
+                        "OsScaleDeploymentPodsAndRestart",
                         "OsScaleStatefulSetPods",
+                        "OsScaleStatefulSetPodsAndRestart",
                         "OsUpdateDeploymentImage",
+                        "OsUpdateDeploymentImageAndRestart",
                         "OsUpdateDeploymentResources",
+                        "OsUpdateDeploymentResourcesAndRestart",
                         "OsUpdateStatefulSetImage",
+                        "OsUpdateStatefulSetImageAndRestart",
                         "OsUpdateStatefulSetResources",
+                        "OsUpdateStatefulSetResourcesAndRestart",
                         "PostgreSqlDataBaseTablesTruncate",
                         "PurgeRabbitMqQueues",
                         "UploadRabbitMqDefinitions",
@@ -7039,17 +7049,27 @@
                     "MsSqlDataBaseTablesTruncate",
                     "OracleSqlDataBaseTablesTruncate",
                     "OsChangeDeploymentEnvVars",
+                    "OsChangeDeploymentEnvVarsAndRestart",
                     "OsChangeStatefulSetEnvVars",
+                    "OsChangeStatefulSetEnvVarsAndRestart",
                     "OsEditYamlConfigMap",
+                    "OsEditYamlConfigMapAndRestart",
                     "OsExecuteCommandsInContainers",
+                    "OsPatchObjectAndRestart",
                     "OsPodEndpointHealth",
                     "OsRestartPods",
                     "OsScaleDeploymentPods",
+                    "OsScaleDeploymentPodsAndRestart",
                     "OsScaleStatefulSetPods",
+                    "OsScaleStatefulSetPodsAndRestart",
                     "OsUpdateDeploymentImage",
+                    "OsUpdateDeploymentImageAndRestart",
                     "OsUpdateDeploymentResources",
+                    "OsUpdateDeploymentResourcesAndRestart",
                     "OsUpdateStatefulSetImage",
+                    "OsUpdateStatefulSetImageAndRestart",
                     "OsUpdateStatefulSetResources",
+                    "OsUpdateStatefulSetResourcesAndRestart",
                     "PostgreSqlDataBaseTablesTruncate",
                     "PurgeRabbitMqQueues",
                     "UploadRabbitMqDefinitions",
@@ -10343,6 +10363,190 @@
                         "Openshift"
                       ],
                       "properties": {
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "ReplicaSetName": {
+                          "type": "string",
+                          "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between desired-state checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "ContainerName": {
+                          "type": [
+                            "null",
+                            "string"
+                          ],
+                          "description": "The name of the container we would like to update, if not given - the probe will update all of the pod's containers"
+                        },
+                        "EnvVarsToUpdate": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The environment variables to update/add",
+                          "pattern": "\\$\\{.*\\}",
+                          "additionalProperties": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        },
+                        "EnvVarsToRemove": {
+                          "type": [
+                            "array",
+                            "string"
+                          ],
+                          "description": "The environment variables to remove",
+                          "pattern": "\\$\\{.*\\}",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ContainerEnvVarsToUpdate": {
+                          "type": [
+                            "null",
+                            "object",
+                            "string"
+                          ],
+                          "description": "Optional exact environment snapshot keyed by container name. When present, the probe restores each listed container to the provided environment instead of applying the broad update/remove rules.",
+                          "pattern": "\\$\\{.*\\}",
+                          "additionalProperties": {
+                            "type": [
+                              "object",
+                              "string"
+                            ],
+                            "pattern": "\\$\\{.*\\}",
+                            "additionalProperties": {
+                              "type": [
+                                "null",
+                                "string"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsChangeDeploymentEnvVarsAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsChangeDeploymentEnvVarsAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsChangeDeploymentEnvVarsAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ReplicaSetName",
+                        "Openshift"
+                      ],
+                      "properties": {
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
                         "ReplicaSetName": {
                           "type": "string",
                           "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
@@ -10509,6 +10713,190 @@
                         "Openshift"
                       ],
                       "properties": {
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "ReplicaSetName": {
+                          "type": "string",
+                          "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between desired-state checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "ContainerName": {
+                          "type": [
+                            "null",
+                            "string"
+                          ],
+                          "description": "The name of the container we would like to update, if not given - the probe will update all of the pod's containers"
+                        },
+                        "EnvVarsToUpdate": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The environment variables to update/add",
+                          "pattern": "\\$\\{.*\\}",
+                          "additionalProperties": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        },
+                        "EnvVarsToRemove": {
+                          "type": [
+                            "array",
+                            "string"
+                          ],
+                          "description": "The environment variables to remove",
+                          "pattern": "\\$\\{.*\\}",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ContainerEnvVarsToUpdate": {
+                          "type": [
+                            "null",
+                            "object",
+                            "string"
+                          ],
+                          "description": "Optional exact environment snapshot keyed by container name. When present, the probe restores each listed container to the provided environment instead of applying the broad update/remove rules.",
+                          "pattern": "\\$\\{.*\\}",
+                          "additionalProperties": {
+                            "type": [
+                              "object",
+                              "string"
+                            ],
+                            "pattern": "\\$\\{.*\\}",
+                            "additionalProperties": {
+                              "type": [
+                                "null",
+                                "string"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsChangeStatefulSetEnvVarsAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsChangeStatefulSetEnvVarsAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsChangeStatefulSetEnvVarsAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ReplicaSetName",
+                        "Openshift"
+                      ],
+                      "properties": {
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
                         "ReplicaSetName": {
                           "type": "string",
                           "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
@@ -10739,9 +11127,157 @@
                             "object",
                             "string"
                           ],
-                          "description": "The description of the configmap paths and values to change (in JSONPath format). For example:path.to.yaml.value[0]: new value",
+                          "description": "Existing JSONPath expressions mapped to replacement values. For example, path.to.yaml.value[0]: new value",
                           "pattern": "\\$\\{.*\\}",
                           "additionalProperties": {}
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsEditYamlConfigMapAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsEditYamlConfigMapAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsEditYamlConfigMapAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ConfigMapName",
+                        "Openshift",
+                        "ApplicationLabels"
+                      ],
+                      "properties": {
+                        "ConfigMapName": {
+                          "type": "string",
+                          "description": "The config map to edit"
+                        },
+                        "ConfigMapYamlFileName": {
+                          "type": "string",
+                          "description": "The name of the yaml file inside the config map data",
+                          "default": "ConfigMap.yml"
+                        },
+                        "ValuesToEdit": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "Existing JSONPath expressions mapped to replacement values. For example, path.to.yaml.value[0]: new value",
+                          "pattern": "\\$\\{.*\\}",
+                          "additionalProperties": {}
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "ApplicationLabels": {
+                          "type": [
+                            "array",
+                            "string"
+                          ],
+                          "description": "Restart pods matching any selector, for example app=orders. Select all consumers of the ConfigMap.",
+                          "pattern": "\\$\\{.*\\}",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between replacement checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 1.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Deadline in seconds for selection, update, deletion and readiness. Expiry fails the action.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 1.0,
+                          "pattern": "\\$\\{.*\\}"
                         }
                       }
                     }
@@ -10856,6 +11392,162 @@
                             "string"
                           ],
                           "description": "The name of the container to run the commands in in all the found pods, if no name is given runs the command in all pod containers"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsPatchObjectAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsPatchObjectAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsPatchObjectAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ApplicationLabels",
+                        "Openshift",
+                        "Version",
+                        "Resource",
+                        "Name",
+                        "MergePatch"
+                      ],
+                      "properties": {
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "ApplicationLabels": {
+                          "type": [
+                            "array",
+                            "string"
+                          ],
+                          "description": "Pod label selectors in the configured OpenShift namespace, for example app=orders. Each pod matching any selector is restarted once.",
+                          "pattern": "\\$\\{.*\\}",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "The interval in milliseconds between every check of the pod's state (if they are ready yet)",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Restart deadline in seconds. Expiry fails the action except for OsRestartPods with WaitForPodEndpointHealth disabled, which logs an error and continues.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "Group": {
+                          "type": [
+                            "null",
+                            "string"
+                          ],
+                          "description": "API group, for example apps or route.openshift.io. Omit for core resources such as ConfigMaps."
+                        },
+                        "Version": {
+                          "type": "string",
+                          "description": "Resource API version within the group, for example v1.",
+                          "default": "v1"
+                        },
+                        "Resource": {
+                          "type": "string",
+                          "description": "Plural API resource name, for example configmaps or routes."
+                        },
+                        "Name": {
+                          "type": "string",
+                          "description": "Object name in the configured OpenShift namespace."
+                        },
+                        "MergePatch": {
+                          "type": "string",
+                          "description": "JSON Merge Patch object as a string. Arrays are replaced in full and null removes a field. Example: {\"data\":{\"mode\":\"test\"}}."
                         }
                       }
                     }
@@ -11243,7 +11935,7 @@
                             "boolean",
                             "string"
                           ],
-                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. The rollout timeout and polling interval apply. The default is false.",
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
                           "default": false,
                           "pattern": "\\$\\{.*\\}"
                         },
@@ -11275,7 +11967,7 @@
                             "integer",
                             "string"
                           ],
-                          "description": "Restart deadline in seconds. By default expiry logs an error and continues. With WaitForPodEndpointHealth enabled, expiry fails the action.",
+                          "description": "Restart deadline in seconds. Expiry fails the action except for OsRestartPods with WaitForPodEndpointHealth disabled, which logs an error and continues.",
                           "format": "int32",
                           "default": 300,
                           "maximum": 2147483647.0,
@@ -11317,6 +12009,15 @@
                         "DesiredNumberOfPods"
                       ],
                       "properties": {
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
                         "ReplicaSetName": {
                           "type": "string",
                           "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
@@ -11395,14 +12096,136 @@
                             }
                           }
                         },
+                        "DesiredNumberOfPods": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Number of replicas to set on the target Deployment or StatefulSet. Set it explicitly; there is no local range validation.",
+                          "format": "int32",
+                          "pattern": "\\$\\{.*\\}"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsScaleDeploymentPodsAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsScaleDeploymentPodsAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsScaleDeploymentPodsAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ReplicaSetName",
+                        "Openshift",
+                        "DesiredNumberOfPods"
+                      ],
+                      "properties": {
                         "WaitForPodEndpointHealth": {
                           "type": [
                             "boolean",
                             "string"
                           ],
-                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. The rollout timeout and polling interval apply. The default is false.",
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
                           "default": false,
                           "pattern": "\\$\\{.*\\}"
+                        },
+                        "ReplicaSetName": {
+                          "type": "string",
+                          "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between desired-state checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
                         },
                         "DesiredNumberOfPods": {
                           "type": [
@@ -11448,6 +12271,15 @@
                         "DesiredNumberOfPods"
                       ],
                       "properties": {
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
                         "ReplicaSetName": {
                           "type": "string",
                           "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
@@ -11526,14 +12358,136 @@
                             }
                           }
                         },
+                        "DesiredNumberOfPods": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Number of replicas to set on the target Deployment or StatefulSet. Set it explicitly; there is no local range validation.",
+                          "format": "int32",
+                          "pattern": "\\$\\{.*\\}"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsScaleStatefulSetPodsAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsScaleStatefulSetPodsAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsScaleStatefulSetPodsAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ReplicaSetName",
+                        "Openshift",
+                        "DesiredNumberOfPods"
+                      ],
+                      "properties": {
                         "WaitForPodEndpointHealth": {
                           "type": [
                             "boolean",
                             "string"
                           ],
-                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. The rollout timeout and polling interval apply. The default is false.",
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
                           "default": false,
                           "pattern": "\\$\\{.*\\}"
+                        },
+                        "ReplicaSetName": {
+                          "type": "string",
+                          "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between desired-state checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
                         },
                         "DesiredNumberOfPods": {
                           "type": [
@@ -11583,6 +12537,146 @@
                         "ContainerName": {
                           "type": "string",
                           "description": "The name of the container to update"
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "ReplicaSetName": {
+                          "type": "string",
+                          "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between desired-state checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "DesiredImage": {
+                          "type": "string",
+                          "description": "The desired image to update the container to"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsUpdateDeploymentImageAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsUpdateDeploymentImageAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsUpdateDeploymentImageAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ContainerName",
+                        "ReplicaSetName",
+                        "Openshift",
+                        "DesiredImage"
+                      ],
+                      "properties": {
+                        "ContainerName": {
+                          "type": "string",
+                          "description": "The name of the container to update"
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
                         },
                         "ReplicaSetName": {
                           "type": "string",
@@ -11704,6 +12798,199 @@
                         "ContainerName": {
                           "type": "string",
                           "description": "The name of the container to update"
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "ReplicaSetName": {
+                          "type": "string",
+                          "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between desired-state checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "DesiredResources": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "Desired target workload container requests and limits. Only cpu and memory are rebuilt by the implementation.",
+                          "pattern": "\\$\\{.*\\}",
+                          "properties": {
+                            "Requests": {
+                              "type": [
+                                "object",
+                                "string"
+                              ],
+                              "description": "Desired CPU and memory requests.",
+                              "pattern": "\\$\\{.*\\}",
+                              "properties": {
+                                "Cpu": {
+                                  "type": [
+                                    "null",
+                                    "string"
+                                  ],
+                                  "description": "Desired CPU value."
+                                },
+                                "Memory": {
+                                  "type": [
+                                    "null",
+                                    "string"
+                                  ],
+                                  "description": "Desired memory value."
+                                }
+                              }
+                            },
+                            "Limits": {
+                              "type": [
+                                "object",
+                                "string"
+                              ],
+                              "description": "Desired CPU and memory limits.",
+                              "pattern": "\\$\\{.*\\}",
+                              "properties": {
+                                "Cpu": {
+                                  "type": [
+                                    "null",
+                                    "string"
+                                  ],
+                                  "description": "Desired CPU value."
+                                },
+                                "Memory": {
+                                  "type": [
+                                    "null",
+                                    "string"
+                                  ],
+                                  "description": "Desired memory value."
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsUpdateDeploymentResourcesAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsUpdateDeploymentResourcesAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsUpdateDeploymentResourcesAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ContainerName",
+                        "ReplicaSetName",
+                        "Openshift"
+                      ],
+                      "properties": {
+                        "ContainerName": {
+                          "type": "string",
+                          "description": "The name of the container to update"
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
                         },
                         "ReplicaSetName": {
                           "type": "string",
@@ -11881,6 +13168,146 @@
                           "type": "string",
                           "description": "The name of the container to update"
                         },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "ReplicaSetName": {
+                          "type": "string",
+                          "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between desired-state checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "DesiredImage": {
+                          "type": "string",
+                          "description": "The desired image to update the container to"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsUpdateStatefulSetImageAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsUpdateStatefulSetImageAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsUpdateStatefulSetImageAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ContainerName",
+                        "ReplicaSetName",
+                        "Openshift",
+                        "DesiredImage"
+                      ],
+                      "properties": {
+                        "ContainerName": {
+                          "type": "string",
+                          "description": "The name of the container to update"
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
                         "ReplicaSetName": {
                           "type": "string",
                           "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
@@ -12001,6 +13428,199 @@
                         "ContainerName": {
                           "type": "string",
                           "description": "The name of the container to update"
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "ReplicaSetName": {
+                          "type": "string",
+                          "description": "Legacy property name; supply the target Deployment or StatefulSet name for OpenShift update probes."
+                        },
+                        "IntervalBetweenDesiredStateChecksMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Interval in milliseconds between desired-state checks.",
+                          "format": "int32",
+                          "default": 1000,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "TimeoutWaitForDesiredStateSeconds": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Timeout in seconds for waiting for the workload to reach the desired state; when reached, the probe throws TimeoutException.",
+                          "format": "int32",
+                          "default": 300,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "UseGlobalDict": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "When true, missing probe configuration keys may be resolved from the shared global dictionary before local YAML/code values are applied.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "Openshift": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "The openshift environment to perform action in",
+                          "pattern": "\\$\\{.*\\}",
+                          "required": [
+                            "Cluster",
+                            "Username",
+                            "Password",
+                            "Namespace"
+                          ],
+                          "properties": {
+                            "Cluster": {
+                              "type": "string",
+                              "description": "The openshift cluster api"
+                            },
+                            "Username": {
+                              "type": "string",
+                              "description": "Username with access to the openshift namespace and application"
+                            },
+                            "Password": {
+                              "type": "string",
+                              "description": "Password of the username with access to the openshift namespace and application"
+                            },
+                            "Namespace": {
+                              "type": "string",
+                              "description": "The openshift namespace the application is at"
+                            },
+                            "AllowInvalidServerCertificates": {
+                              "type": [
+                                "boolean",
+                                "string"
+                              ],
+                              "description": "Allow invalid TLS certificates when connecting to the OpenShift API. Defaults to true to preserve the historical OpenShift probe behavior for local and self-signed clusters unless callers explicitly opt into strict validation.",
+                              "default": true,
+                              "pattern": "\\$\\{.*\\}"
+                            }
+                          }
+                        },
+                        "DesiredResources": {
+                          "type": [
+                            "object",
+                            "string"
+                          ],
+                          "description": "Desired target workload container requests and limits. Only cpu and memory are rebuilt by the implementation.",
+                          "pattern": "\\$\\{.*\\}",
+                          "properties": {
+                            "Requests": {
+                              "type": [
+                                "object",
+                                "string"
+                              ],
+                              "description": "Desired CPU and memory requests.",
+                              "pattern": "\\$\\{.*\\}",
+                              "properties": {
+                                "Cpu": {
+                                  "type": [
+                                    "null",
+                                    "string"
+                                  ],
+                                  "description": "Desired CPU value."
+                                },
+                                "Memory": {
+                                  "type": [
+                                    "null",
+                                    "string"
+                                  ],
+                                  "description": "Desired memory value."
+                                }
+                              }
+                            },
+                            "Limits": {
+                              "type": [
+                                "object",
+                                "string"
+                              ],
+                              "description": "Desired CPU and memory limits.",
+                              "pattern": "\\$\\{.*\\}",
+                              "properties": {
+                                "Cpu": {
+                                  "type": [
+                                    "null",
+                                    "string"
+                                  ],
+                                  "description": "Desired CPU value."
+                                },
+                                "Memory": {
+                                  "type": [
+                                    "null",
+                                    "string"
+                                  ],
+                                  "description": "Desired memory value."
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "OsUpdateStatefulSetResourcesAndRestart",
+                  "type": [
+                    "object",
+                    "string"
+                  ],
+                  "pattern": "\\$\\{.*\\}",
+                  "required": [
+                    "Probe"
+                  ],
+                  "properties": {
+                    "Probe": {
+                      "type": "string",
+                      "description": "The name of the probe to use",
+                      "enum": [
+                        "OsUpdateStatefulSetResourcesAndRestart"
+                      ]
+                    },
+                    "ProbeConfiguration": {
+                      "title": "OsUpdateStatefulSetResourcesAndRestart",
+                      "type": [
+                        "object",
+                        "string"
+                      ],
+                      "pattern": "\\$\\{.*\\}",
+                      "required": [
+                        "ContainerName",
+                        "ReplicaSetName",
+                        "Openshift"
+                      ],
+                      "properties": {
+                        "ContainerName": {
+                          "type": "string",
+                          "description": "The name of the container to update"
+                        },
+                        "WaitForPodEndpointHealth": {
+                          "type": [
+                            "boolean",
+                            "string"
+                          ],
+                          "description": "Set true to wait for all desired, controller-owned replicas to be Ready and pass their declared HTTP(S) or TCP readiness and liveness probes in the same round. HTTP requires exactly 200. Discovered HTTPS uses the kubelet certificate policy. TCP requires a successful connection to the pod IP. Each pod needs at least one supported check. Exec, gRPC and explicit network hosts are unsupported. Runner needs access to pod IPs. TimeoutWaitForDesiredStateSeconds and IntervalBetweenDesiredStateChecksMs cover the rollout and checks together. The default is false.",
+                          "default": false,
+                          "pattern": "\\$\\{.*\\}"
                         },
                         "ReplicaSetName": {
                           "type": "string",
