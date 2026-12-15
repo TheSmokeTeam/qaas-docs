@@ -1,0 +1,1268 @@
+# QaaS full content: reference-3
+
+
+
+## Publishers
+
+Source: /qaas/userInterfaces/runner/configurationSections/sessions/types/publishers/
+Type: reference
+Applies to: runner
+Summary: Publishers are communication actions that send data to the system. Every publisher creates an Input in SessionData with its own name.
+
+# Publishers
+
+> TL;DR — Publishers are communication actions that send data to the system. Every publisher creates an Input in SessionData with its own name.
+
+Publishers are communication actions that send data to the system. Every publisher creates an `Input` in `SessionData` with its own name.
+
+At runtime a publisher resolves the configured data source names and patterns, serializes each generated data item when a serializer is configured, sends the payload through the selected protocol, and records the original item as session `Input`. Publishers can run in a fixed number of iterations or loop mode, sleep between iterations, run supported sends in parallel, and stop early when the policy chain returns false.
+
+Use this page for behavior and YAML shape. The same action can be built in C# with the [PublisherBuilder API](../../../../../../qaas/functions/builders/publishers.md); that page is the function reference for the code-first surface.
+
+**Table Property Path** - `Sessions[].Publishers[]`
+
+## Parallel publishing and stress workloads {: #parallel-publishing}
+
+`Parallel.Parallelism` sets the maximum worker count for one publisher action. Omit `Parallel` for sequential execution, or set `Parallelism: 1` for one worker. A positive value such as `4` permits up to four sends at a time, provided the protocol supports concurrent calls. For chunk publishers it permits up to four **chunks** at a time. The limit applies separately to each action; two publishers with four workers each can have eight operations in progress.
+
+Workers share the action's protocol instance and its connections. Increasing the worker count does not create a connection per worker. Parallel sends can complete out of source order. Policy evaluation is serialized across an action's workers, and operations already in progress can complete after a stop policy fires. See [action concurrency](../overview.md#action-concurrency) for the separate `Stage` setting.
+
+### Kafka publishing with a rate and duration {: #parallel-kafka-example}
+
+This session fragment sends a reusable, nonempty data source named `Events` whose items contain `byte[]` bodies. Supply the data source in your test and use the Kafka authentication settings required by your broker. It targets 5,000 sends/s for approximately 60 seconds with up to four workers:
+
+```yaml
+Sessions:
+  - Name: KafkaStress
+    Publishers:
+      - Name: PublishEvents
+        Stage: 0
+        DataSourceNames: [Events]
+        Loop: true
+        Parallel:
+          Parallelism: 4
+        Policies:
+          - LoadBalance:
+              Rate: 5000
+              TimeIntervalMs: 1000
+          - Timeout:
+              TimeoutMs: 60000
+        KafkaTopic:
+          HostNames: [broker.example:9093]
+          Username: ${KAFKA_USERNAME}
+          Password: ${KAFKA_PASSWORD}
+          SecurityProtocol: SaslSsl
+          TopicName: events-load
+          QueueBufferingMaxKbytes: 32768
+          LingerMs: 5
+          BatchSize: 65536
+          Acks: All
+          EnableIdempotence: true
+          MessageTimeoutMs: 30000
+          FlushTimeoutMs: 35000
+          ReportDeliveryErrors: true
+```
+
+The equivalent code returns a session builder to add to your execution configuration. `dataSourceName` must identify the same kind of reusable byte-payload source:
+
+```csharp
+using Confluent.Kafka;
+using QaaS.Framework.Policies;
+using QaaS.Framework.Policies.ConfigurationObjects;
+using QaaS.Framework.Protocols.ConfigurationObjects.Kafka;
+using QaaS.Runner.Sessions.Actions.Publishers.Builders;
+using QaaS.Runner.Sessions.Session.Builders;
+
+static SessionBuilder CreateKafkaStressSession(
+    string dataSourceName, string broker, string topic,
+    string username, string password)
+{
+    var publisher = new PublisherBuilder()
+        .Named("PublishEvents")
+        .AtStage(0)
+        .AddDataSource(dataSourceName)
+        .InLoops()
+        .WithParallelism(4)
+        .AddPolicy(new PolicyBuilder().WithLoadBalance(
+            new LoadBalancePolicyConfig { Rate = 5000, TimeIntervalMs = 1000 }))
+        .AddPolicy(new PolicyBuilder().WithTimeout(
+            new TimeoutPolicyConfig { TimeoutMs = 60000 }))
+        .Configure(new KafkaTopicSenderConfig
+        {
+            HostNames = [broker], Username = username, Password = password,
+            SecurityProtocol = SecurityProtocol.SaslSsl, TopicName = topic,
+            QueueBufferingMaxKbytes = 32768, LingerMs = 5, BatchSize = 65536,
+            Acks = Acks.All, EnableIdempotence = true,
+            MessageTimeoutMs = 30000, FlushTimeoutMs = 35000,
+            ReportDeliveryErrors = true
+        });
+    return new SessionBuilder().Named("KafkaStress").AddPublisher(publisher);
+}
+```
+
+The rate is shared by the action's workers; it is not 5,000 sends/s per worker. `Loop: true` repeats the selected source until a stop policy fires. `Iterations` instead specifies a finite number of source passes, and `SleepTimeMs` sleeps between passes, not between messages. An empty loop input performs no operations and therefore does not reach policy evaluation; provide a nonempty source. A timeout policy is checked after operations; it does not cancel an in-flight network call or flush. Omit `LoadBalance` for a capacity test with no configured pacing, and retain a finite source/iteration count or stopping policy. Start with one worker and increase gradually while measuring delivered records and resource use. Kafka `Send` enqueues, so include disconnect/flush and broker/readback verification when measuring delivery throughput.
+
+### Chunk publishing and byte budgets {: #chunk-stress-example}
+
+Runner requires `Chunk.ChunkSize` for Redis, MongoDB, Elasticsearch, Oracle and SQL Server publishers. PostgreSQL supports either singular sends or chunks. Kafka, RabbitMQ, S3, SFTP and socket publishers use singular sends and do not accept `Chunk`. `Parallel` still counts worker operations, but each operation sends a chunk. A fixed chunk of 100 items at 100 operations/s targets about 10,000 items/s. Chunk-publisher count and rate policies count chunks; consumer policies count yielded items.
+
+This PostgreSQL session uses one connection sequentially, a reusable structured source named `Rows`, and at most 100 bodies or 4 MiB of serialized bodies per chunk. The table must already exist with columns matching the source:
+
+```yaml
+Sessions:
+  - Name: BulkStress
+    Publishers:
+      - Name: PublishRows
+        DataSourceNames: [Rows]
+        Loop: true
+        Chunk:
+          ChunkSize: 100
+          MaxBytes: 4194304
+        Policies:
+          - LoadBalance:
+              Rate: 100
+              TimeIntervalMs: 1000
+          - Timeout:
+              TimeoutMs: 60000
+        PostgreSqlTable:
+          ConnectionString: ${POSTGRES_CONNECTION_STRING}
+          TableName: measurements
+```
+
+```csharp
+using QaaS.Framework.Policies;
+using QaaS.Framework.Policies.ConfigurationObjects;
+using QaaS.Framework.Protocols.ConfigurationObjects.Sql;
+using QaaS.Runner.Sessions.Actions.Publishers.Builders;
+using QaaS.Runner.Sessions.ConfigurationObjects;
+using QaaS.Runner.Sessions.Session.Builders;
+
+static SessionBuilder CreateBulkStressSession(
+    string dataSourceName, string connectionString, string tableName)
+{
+    var publisher = new PublisherBuilder()
+        .Named("PublishRows")
+        .AddDataSource(dataSourceName)
+        .InLoops()
+        .WithChunks(new Chunks { ChunkSize = 100, MaxBytes = 4194304 })
+        .AddPolicy(new PolicyBuilder().WithLoadBalance(
+            new LoadBalancePolicyConfig { Rate = 100, TimeIntervalMs = 1000 }))
+        .AddPolicy(new PolicyBuilder().WithTimeout(
+            new TimeoutPolicyConfig { TimeoutMs = 60000 }))
+        .Configure(new PostgreSqlSenderConfig
+        {
+            ConnectionString = connectionString, TableName = tableName
+        });
+    return new SessionBuilder().Named("BulkStress").AddPublisher(publisher);
+}
+```
+
+For a chunk protocol that supports concurrent sends, `.WithParallelism(2)` or `Parallel: { Parallelism: 2 }` permits two chunks in progress. Keep SQL actions sequential because their sends share one database connection. Use separate actions with separate connections and disjoint input subsets when the database workload requires concurrent writers. Each action has its own rate policy, so divide a total target among the actions.
+
+`MaxBytes` measures byte-array lengths, UTF-8 string bytes, or the JSON representation of structured bodies. One body larger than the limit fails the action; it is not split. With byte-limited chunks, item counts vary and the rate-to-items multiplier varies too. The budget excludes transport envelopes, client buffers, DataTables, compression and retained session data. Omitting `MaxBytes` uses count-only chunks.
+
+## RabbitMq {: #rabbitmq}
+
+Publishes byte payloads to RabbitMQ through an AMQP channel. When `QueueName` is configured the publisher uses RabbitMQ's default exchange and the queue name as the routing key; otherwise it publishes to the configured exchange and routing key. Per-item `MetaData.RabbitMq` can override the routing key, headers, expiration, content type, and message type for that item.
+
+**Table Property Path** - `Sessions[].Publishers[].RabbitMq`
+
+```yaml
+RabbitMq: {}
+```
+
+## KafkaTopic {: #kafkatopic}
+
+Publishes byte payloads to a Kafka topic with the configured producer options. The topic, message key, and headers can come from `MetaData.Kafka` on each item or from the publisher configuration. The configured partition is used for sends, producer queue and compression settings are passed to the Kafka client, and `MessageSendMaxRetries` controls retry attempts around `Produce`.
+
+**Table Property Path** - `Sessions[].Publishers[].KafkaTopic`
+
+```yaml
+KafkaTopic: {}
+```
+
+## Redis {: #redis}
+
+Publishes chunks of byte payloads to Redis with one Redis command per item, using a transaction by default or a configured pipeline. The configured `RedisDataType` selects the command: string set, list left or right push, set add, hash set, sorted set add, or geo add. Item metadata supplies the key and any required hash field, sorted-set score, or geo coordinates.
+
+**Table Property Path** - `Sessions[].Publishers[].Redis`
+
+```yaml
+Redis: {}
+```
+
+!!! Notice "Batch Publishing"
+    Redis uses chunk publishing. Configure `Chunk.ChunkSize` on the publisher; `Redis.BatchSize` is not read by the protocol. A chunk size of `1` sends one item per operation. When batch publishing is enabled, policies apply per batch rather than per message.
+
+## OracleSqlTable {: #oraclesqltable}
+
+Publishes chunks of structured data to an Oracle SQL table. Each item body is converted to a row-shaped object, the protocol opens an Oracle connection, and the configured command timeout applies to insert execution.
+
+**Table Property Path** - `Sessions[].Publishers[].OracleSqlTable`
+
+```yaml
+OracleSqlTable: {}
+```
+
+## MsSqlTable {: #mssqltable}
+
+Publishes chunks of structured data to a Microsoft SQL Server table. Item bodies are converted into rows and inserted into the configured table with the SQL command timeout from the sender configuration. An empty `ColumnTypes` mapping uses SqlBulkCopy; a nonempty mapping uses parameterized row inserts in a transaction.
+
+**Table Property Path** - `Sessions[].Publishers[].MsSqlTable`
+
+```yaml
+MsSqlTable: {}
+```
+
+## PostgreSqlTable {: #postgresqltable}
+
+Publishes chunks of structured data to a PostgreSQL table. Item bodies are converted into row data and inserted into the configured table using the PostgreSQL sender configuration and command timeout.
+
+**Table Property Path** - `Sessions[].Publishers[].PostgreSqlTable`
+
+```yaml
+PostgreSqlTable: {}
+```
+
+### Explicit column types {: #postgresql-column-types}
+
+Use `ColumnTypes` to bind selected columns with explicit database type expressions:
+
+```yaml
+PostgreSqlTable:
+  ConnectionString: Host=localhost;Database=qaas;Username=qaas;Password=example
+  TableName: measurements
+  ColumnTypes:
+    price: double precision
+    created_at: timestamp with time zone
+    label: text
+```
+
+`ColumnTypes` is an optional map from column names to SQL type expressions, with
+no mapping by default. For individual sends, a configured column uses
+`CAST(value AS type)` before automatic date or UDT inference. This keeps a value
+such as `1.12` numeric when configured as `double precision`, and date-like text
+as text when configured as `text`. Unconfigured columns use automatic date/UDT inference unless `ParameterizeRows` is enabled. Null values remain SQL `NULL`. Type expressions are trusted
+configuration in the target database's dialect, like the table name; invalid
+casts fail in the database without falling back to automatic inference.
+
+An omitted or empty mapping selects the native bulk path for chunks. A nonempty mapping selects parameterized
+row inserts to apply explicit casts, which can be slower than COPY. Every chunk
+value is passed as data without date inference or executable UDT-expression
+detection. Configured and unconfigured native values, including timestamps and
+binary payloads, keep their provider representation. Parsed JSON numbers retain
+their original text so the database cast preserves precision and exponent range.
+PostgreSQL binds text with an unspecified type so the
+target column or explicit cast determines conversion. Quotes and function-like
+text remain data. Both configured and unconfigured nulls remain database nulls.
+Typed chunk inserts run in one transaction and roll back together if any row fails.
+
+Configured values in individual sends are also bound as parameters before the
+explicit cast. Unconfigured values in individual sends use automatic date/UDT inference unless `ParameterizeRows` is enabled.
+
+## MongoDbCollection {: #mongodbcollection}
+
+Publishes chunks of documents to a MongoDB collection with `InsertMany`. Bodies are serialized to JSON and parsed as BSON by default. With `UseBsonDocumentDirectly: true`, BSON document bodies are cloned and inserted directly; other bodies use JSON conversion.
+
+**Table Property Path** - `Sessions[].Publishers[].MongoDbCollection`
+
+```yaml
+MongoDbCollection: {}
+```
+
+## S3Bucket {: #s3bucket}
+
+Publishes byte payloads as objects in an S3-compatible bucket. The object key comes from `MetaData.Storage.Key` when present; otherwise the configured object-name generator and prefix are used. Uploads use the configured storage class and retry mechanism.
+
+**Table Property Path** - `Sessions[].Publishers[].S3Bucket`
+
+```yaml
+S3Bucket: {}
+```
+
+## ElasticIndex {: #elasticindex}
+
+Publishes chunks of documents to the configured Elasticsearch index with the Bulk API. The protocol sends item bodies as the indexed documents and fails the action if Elasticsearch reports bulk errors or an unsuccessful API call.
+
+**Table Property Path** - `Sessions[].Publishers[].ElasticIndex`
+
+```yaml
+ElasticIndex: {}
+```
+
+!!! warning "ElasticSearch server timeout"
+    When sending requests to the Elasticsearch server, remember that it can enforce its own request timeout. If increasing `RequestTimeoutMs` does not help, the server-side timeout may still be the limiting factor.
+
+## Socket {: #socket}
+
+Publishes byte payloads directly through a socket connection to the configured host and port. The sender applies the configured socket family, type, protocol, send buffer size, timeout, Nagle setting, and linger setting before sending each payload.
+
+**Table Property Path** - `Sessions[].Publishers[].Socket`
+
+```yaml
+Socket: {}
+```
+
+## Sftp {: #sftp}
+
+Publishes byte payloads as files over SFTP. The target file path is the configured remote path plus `MetaData.Storage.Key` when present, or a generated object name when no key is provided.
+
+**Table Property Path** - `Sessions[].Publishers[].Sftp`
+
+```yaml
+Sftp: {}
+```
+
+## Throughput controls {: #throughput-and-compatibility}
+
+Worker count, batching and protocol options control concurrency, latency, ordering and acknowledgement.
+
+### Rate, workers and chunk budgets {: #rate-workers-and-chunk-budgets}
+
+The rate policy uses fractional milliseconds with the standard timer. Custom `ITimer` implementations can implement `IHighResolutionTimer` to supply fractional elapsed milliseconds. CPU contention, operating-system scheduling and protocol latency can lower the attained rate. Sub-millisecond pacing uses a short spin and costs CPU.
+
+The worker limit controls active publisher or transaction operations, with no speculative input buffer in that loop. Transactions materialize parallel input before executing their workers. Runner retains session data for assertions; neither worker limits, streaming reads nor chunk byte budgets impose a total process-memory limit.
+
+For large messages, reduce worker count, chunk size and prefetch to limit concurrent payload buffers. Use `DataFilter` to retain only assertion-relevant fields; source data and other retained objects still consume memory.
+
+### Choose controls by publisher {: #choose-controls-by-publisher}
+
+| Publisher | Concurrency and batching | Configuration and delivery semantics |
+| --- | --- | --- |
+| Kafka | Share the action's producer; start with one worker and increase only when measured delivery benefits | `LingerMs` and `BatchSize` control producer batching; `CompressionType` controls compression. `Acks`, `EnableIdempotence` and `MaxInFlight` define delivery/ordering constraints. `Send` enqueues. Nullable options use Kafka client defaults when omitted. |
+| RabbitMQ | Shared-channel sends are serialized; independent actions have independent channels | `ValidateTopologyOnEveryOperation` defaults to `true`; `false` validates a named exchange once at connection. `PublisherConfirms` defaults to `false`; `true` waits for confirms. Durability and message persistence are separate settings. |
+| Redis | Use chunks; `Redis.BatchSize` does not partition sends | `UseTransactions` defaults to `true` for MULTI/EXEC; `false` uses a pipeline. Command results are observed. A command error fails the action without replaying successful sibling commands. |
+| PostgreSQL | Keep one action sequential; untyped chunks use COPY | `ParameterizeRows: true` binds singular INSERT values as data. A nonempty `ColumnTypes` selects transactional row inserts for chunks. |
+| SQL Server | Keep one action sequential; untyped chunks use SqlBulkCopy | A nonempty `ColumnTypes` selects row inserts. Budget for the DataTable and provider buffers in addition to body bytes. |
+| Oracle | Keep one action sequential; untyped chunks use OracleBulkCopy where supported | Explicit CLOB/NCLOB/BLOB use provider LOB parameters. Large parameterized strings use CLOB binding. Runner requires `Chunk` for Oracle publishing. |
+| MongoDB | Use InsertMany chunks and tune write concern in the connection string | `IsOrdered` defaults to `true`; `false` permits unordered inserts. `BypassDocumentValidation` is optional. `UseBsonDocumentDirectly: true` clones BSON document bodies; other bodies use JSON conversion. |
+| Elasticsearch | Use bulk chunks and inspect per-item errors | JSON node/element bodies are translated for the NEST serializer; POCO bodies use normal client serialization. Numbers outside the bridge's exact decimal range fail explicitly. |
+| S3 | Bound publisher workers, request retries and object sizes | Each send uploads one byte-array body. Numeric object names are zero-based and unique within one generator instance; provide distinct keys across actions and runs. `MaxConcurrentDownloads` is a reader setting. |
+| SFTP | Shared-client sends are serialized; separate actions have separate SSH connections | `UploadBufferSize` is optional; omission uses the SSH.NET default. Select distinct paths across writers. |
+| Socket | Shared stream sends are serialized and continue until the full body is accepted | Datagram sends are not split. TCP is a byte stream; `SeperationChar` does not provide message framing. Verify bytes at the receiving application. |
+
+IBM MQ and Trino are reader-only in the QaaS protocol factories; MongoDB and SFTP have no QaaS reader. See [consumer throughput controls](consumers.md#throughput-and-compatibility).
+
+### Kafka delivery and batching {: #kafka-delivery-and-batching-example}
+
+`ReportDeliveryErrors` defaults to `false`. When enabled, the first asynchronous delivery error is surfaced by a later `Send` or `Disconnect`. `FlushTimeoutMs` has no deadline when omitted; a configured deadline fails the action if records remain undelivered. The client validates incompatible idempotence, acknowledgement and in-flight settings. Match producer, topic/broker and reader maximum-message settings for large records and keep queue limits within available memory.
+
+Runner disconnects publishers and consumers when action work succeeds or fails. A disconnect/flush failure fails otherwise successful work. If action work has already failed, its exception is retained and the cleanup error is logged.
+
+### Oracle large payload chunks {: #oracle-large-singular-payload-example}
+
+Oracle publishing in Runner uses chunks. For a CLOB target column, configure a one-item chunk and explicit LOB type alongside the data source, connection and table settings:
+
+```yaml
+Chunk:
+  ChunkSize: 1
+OracleSqlTable:
+  ColumnTypes:
+    PAYLOAD: CLOB
+```
+
+Typed Oracle chunks bind every value as data and execute row inserts within a transaction. The configured CLOB column uses an Oracle LOB parameter. Select the native bulk path by omitting `ColumnTypes` when its type support and semantics fit the workload. `ParameterizeRows` controls singular INSERTs exposed by Framework SQL APIs; it does not select the Runner Oracle chunk path.
+
+## See also {: #see-also}
+
+- [Sessions](../overview.md)
+
+
+## Transactions Configurations Table View
+
+Source: /qaas/userInterfaces/runner/configurationSections/sessions/types/transactions-tableView/
+Type: reference
+Applies to: runner
+Summary: Transactions Configurations Table View
+
+# Transactions Configurations Table View
+
+> TL;DR — Use this generated field table to check property paths, types, required status, defaults, and descriptions.
+
+## When to use {: #when-to-use}
+
+Use this page when you need the exact field path or value type for a configuration section before editing YAML.
+
+## YAML configuration {: #yaml-configuration}
+
+The table below mirrors the schema used by the YAML scaffold page. Nested rows use dotted paths and `[]` for list items.
+
+| Property Path | Type | Required | Default | Description |
+| ------------- | ---- | -------- | ------- | ----------- |
+| `Sessions[].Transactions` | `list or string or null` | &#10006 |  | List of all transactions to run build and for this session. Transactions iterate over data and use protocols to send it to the http applications, while saving the response data |
+| `Sessions[].Transactions[]` | `object or string` | &#10006 |  |  |
+| `Sessions[].Transactions[].Name` | `string` | &#10004 |  | The communication action's name which acts as a unique identifier, used as the name of the communication action's produced input/output |
+| `Sessions[].Transactions[].TimeoutMs` | `integer or string` | &#10004 |  | the consumption timeout in milliseconds (timeout is the time to wait for a response after sending a request) |
+| `Sessions[].Transactions[].Iterations` | `integer or string` | &#10006 | 1 | How much iterations of the publishing action to execute |
+| `Sessions[].Transactions[].Loop` | `string or true/false` | &#10006 | False | Whether to publish in loop |
+| `Sessions[].Transactions[].SendEmptyRequest` | `string or true/false` | &#10006 | False | Whether to send one bodyless HTTP GET per iteration without reading from a data source |
+| `Sessions[].Transactions[].SleepTimeMs` | `integer or string` | &#10006 | 0 | The time to sleep in milliseconds in between iterations |
+| `Sessions[].Transactions[].Stage` | `integer or string` | &#10006 | 2 | The stage in which the Transaction runs at |
+| `Sessions[].Transactions[].DataSourceNames` | `list or string or null` | &#10006 |  | The name of the data sources to publish the data of in the order their data will be published |
+| `Sessions[].Transactions[].DataSourceNames[]` | `string` | &#10006 |  |  |
+| `Sessions[].Transactions[].DataSourcePatterns` | `list or string or null` | &#10006 |  | Patterns of the names of data sources to publish the data of off |
+| `Sessions[].Transactions[].DataSourcePatterns[]` | `string` | &#10006 |  |  |
+| `Sessions[].Transactions[].Policies` | `list or string` | &#10006 |  | List of policies to use when communicating with this action's protocol |
+| `Sessions[].Transactions[].Policies[]` | `object or string` | &#10006 |  |  |
+| `Sessions[].Transactions[].Policies[].AdvancedLoadBalance` | `object or string` | &#10006 |  | This policy executes actions in separate stages, each stage has a rate in which to execute the actions included in it and a count or timeout to know after how many actions or after how much time to end the stage and move to the next. |
+| `Sessions[].Transactions[].Policies[].AdvancedLoadBalance.Stages` | `list or string or null` | &#10006 |  | The stages of publishing information, in each stage the messages will be publishedwith a given rate untill 'Amount' messages are generated or untill 'TimeoutMs' is reached |
+| `Sessions[].Transactions[].Policies[].AdvancedLoadBalance.Stages[]` | `object or string` | &#10006 |  |  |
+| `Sessions[].Transactions[].Policies[].AdvancedLoadBalance.Stages[].Rate` | `number or string` | &#10004 |  | The amount of actions to perform every `TimeIntervalMs` milliseconds |
+| `Sessions[].Transactions[].Policies[].AdvancedLoadBalance.Stages[].Amount` | `integer or string or null` | &#10006 |  | The number of times to perform action |
+| `Sessions[].Transactions[].Policies[].AdvancedLoadBalance.Stages[].TimeIntervalMs` | `integer or string` | &#10006 | 1000 | The time in milliseconds to perform `Rate` actions in |
+| `Sessions[].Transactions[].Policies[].AdvancedLoadBalance.Stages[].TimeoutMs` | `integer or string or null` | &#10006 |  | The time in milliseconds before stopping the communication action |
+| `Sessions[].Transactions[].Policies[].Count` | `object or string` | &#10006 |  |  |
+| `Sessions[].Transactions[].Policies[].Count.Count` | `integer or string` | &#10006 |  |  |
+| `Sessions[].Transactions[].Policies[].IncreasingLoadBalance` | `object or string` | &#10006 |  | This policy is in charge of controlling the rate in which the action is repeatedly executed and increasing it overtime |
+| `Sessions[].Transactions[].Policies[].IncreasingLoadBalance.MaxRate` | `integer or string` | &#10004 |  | The maximum amount of actions to perform every TimeIntervalMs milliseconds |
+| `Sessions[].Transactions[].Policies[].IncreasingLoadBalance.StartRate` | `integer or string` | &#10004 |  | The initial amount of actions to perform every TimeIntervalMs milliseconds |
+| `Sessions[].Transactions[].Policies[].IncreasingLoadBalance.RateIncrease` | `integer or string or null` | &#10006 | 1 | How much to increase the rate every RateIncreaseIntervalMs |
+| `Sessions[].Transactions[].Policies[].IncreasingLoadBalance.RateIncreaseIntervalMs` | `number or string` | &#10006 | 1000 | How often to increase the rate by RateIncrease in milliseconds |
+| `Sessions[].Transactions[].Policies[].IncreasingLoadBalance.TimeIntervalMs` | `integer or string` | &#10006 | 1000 | The time in milliseconds to perform `Rate` actions in |
+| `Sessions[].Transactions[].Policies[].LoadBalance` | `object or string` | &#10006 |  | This policy is in charge of controlling the rate in which the action is repeatedly executed |
+| `Sessions[].Transactions[].Policies[].LoadBalance.Rate` | `number or string` | &#10004 |  | The amount of actions to perform every `TimeIntervalMs` milliseconds |
+| `Sessions[].Transactions[].Policies[].LoadBalance.TimeIntervalMs` | `integer or string` | &#10006 | 1000 | The time in milliseconds to perform `Rate` actions in |
+| `Sessions[].Transactions[].Policies[].Timeout` | `object or string` | &#10006 |  |  |
+| `Sessions[].Transactions[].Policies[].Timeout.TimeoutMs` | `integer or string` | &#10006 |  |  |
+| `Sessions[].Transactions[].Grpc` | `object or string` | &#10006 |  | Invokes a Grpc Method |
+| `Sessions[].Transactions[].Grpc.AssemblyName` | `string` | &#10004 |  | The name of the assembly the grpc protos are defined in |
+| `Sessions[].Transactions[].Grpc.Host` | `string` | &#10004 |  | Grpc server host |
+| `Sessions[].Transactions[].Grpc.Port` | `integer or string` | &#10004 |  | Grpc server port |
+| `Sessions[].Transactions[].Grpc.ProtoNameSpace` | `string` | &#10004 |  | The namespace the grpc protos are defined in |
+| `Sessions[].Transactions[].Grpc.RpcName` | `string` | &#10004 |  | The name of the rpc to invoke |
+| `Sessions[].Transactions[].Grpc.ServiceName` | `string` | &#10004 |  | The name of the service the rpc is defined in |
+| `Sessions[].Transactions[].Http` | `object or string` | &#10006 |  | Sends an http request |
+| `Sessions[].Transactions[].Http.BaseAddress` | `string` | &#10004 |  | The http server's address (needs to be with the protocol specification prefix http:// or https://) |
+| `Sessions[].Transactions[].Http.Method` | `one of [Post / Put / Get / Delete / Head / Patch / Options]` | &#10004 |  | Default HTTP method; per-item Http.Method overrides it |
+| `Sessions[].Transactions[].Http.Headers` | `object or string or null` | &#10006 |  | Default content headers to add to the http requests, replaced as a whole when item Http.Headers is non-null (empty clears defaults) |
+| `Sessions[].Transactions[].Http.MessageSendRetriesIntervalMs` | `integer or string` | &#10006 | 1000 | Time interval in milliseconds to wait between each retry of http request. |
+| `Sessions[].Transactions[].Http.Port` | `integer or string or null` | &#10006 | 8080 | Port override applied to BaseAddress authority; null preserves its port |
+| `Sessions[].Transactions[].Http.RequestHeaders` | `object or string or null` | &#10006 |  | Default request headers to add to the http requests, replaced as a whole when item Http.RequestHeaders is non-null (empty clears defaults) |
+| `Sessions[].Transactions[].Http.Retries` | `integer or string` | &#10006 | 1 | Maximum number of attempts including the initial request; only transport failures and timeouts are retried |
+| `Sessions[].Transactions[].Http.Route` | `string` | &#10006 |  | Default route appended to the base path. Supports {name} placeholders from per-item Http.PathParameters. Per-item Http.Route overrides this route; Http.Uri overrides the destination. |
+| `Sessions[].Transactions[].Http.JwtAuth` | `object or string` | &#10006 |  | The JWT configurations for the generation and addition of a JWT as a Bearer authorization header, if this field is not configured will not use JwtAuth |
+| `Sessions[].Transactions[].Http.JwtAuth.Secret` | `string` | &#10004 |  | The JWT secret |
+| `Sessions[].Transactions[].Http.JwtAuth.BuildJwtConfig` | `string or true/false` | &#10006 | True | Whether to build JWT config with claims or send the Secret value as the auth token |
+| `Sessions[].Transactions[].Http.JwtAuth.Claims` | `object or string` | &#10006 |  | Custom claims of the JWT |
+| `Sessions[].Transactions[].Http.JwtAuth.HierarchicalClaims` | `string or null` | &#10006 |  | Custom Hierarchical claims of the JWT, Must be a string in yaml format. When set to a non null value the Claims field will be ignored and this will be used instead. |
+| `Sessions[].Transactions[].Http.JwtAuth.HttpAuthScheme` | `one of [Bearer / Basic / Digest / JWT / ApiKey / Token]` | &#10006 |  | The authorization scheme to use |
+| `Sessions[].Transactions[].Http.JwtAuth.JwtAlgorithm` | `one of [HMACSHA256Algorithm]` | &#10006 |  | The JWT Algorithm algorithm used |
+| `Sessions[].Transactions[].InputDataFilter` | `object or string` | &#10006 |  | How to filter the properties of each returned sent (input) data |
+| `Sessions[].Transactions[].InputDataFilter.Body` | `string or true/false` | &#10006 | True | Whether to keep the `Body` in the data (true) or filter it (false) |
+| `Sessions[].Transactions[].InputDataFilter.MetaData` | `string or true/false` | &#10006 | True | Whether to keep the `MetaData` in the data (true) or filter it (false) |
+| `Sessions[].Transactions[].InputDataFilter.Timestamp` | `string or true/false` | &#10006 | True | Whether to keep the `Timestamp` in the data (true) or filter it (false) |
+| `Sessions[].Transactions[].InputSerialize` | `object or string` | &#10006 |  | The serializer to use to serialize the sent data |
+| `Sessions[].Transactions[].InputSerialize.Serializer` | `one of [Binary / Json / MessagePack / Xml / Yaml / ProtobufMessage / XmlElement]` | &#10006 |  | The serializer type to use for serializing. Null means no serialization will happen. Options are all available `QaaS.Framework.Serialization` serializers |
+| `Sessions[].Transactions[].OutputDataFilter` | `object or string` | &#10006 |  | How to filter the properties of each returned received (output) data |
+| `Sessions[].Transactions[].OutputDataFilter.Body` | `string or true/false` | &#10006 | True | Whether to keep the `Body` in the data (true) or filter it (false) |
+| `Sessions[].Transactions[].OutputDataFilter.MetaData` | `string or true/false` | &#10006 | True | Whether to keep the `MetaData` in the data (true) or filter it (false) |
+| `Sessions[].Transactions[].OutputDataFilter.Timestamp` | `string or true/false` | &#10006 | True | Whether to keep the `Timestamp` in the data (true) or filter it (false) |
+| `Sessions[].Transactions[].OutputDeserialize` | `object or string` | &#10006 |  | The deserializer to use to deserialize the received data |
+| `Sessions[].Transactions[].OutputDeserialize.Deserializer` | `one of [Binary / Json / MessagePack / Xml / Yaml / ProtobufMessage / XmlElement]` | &#10006 |  | The deserializer type to use for deserializing. Null means no deserialization will happen. Options are all available `QaaS.Framework.Serialization` deserializers |
+| `Sessions[].Transactions[].OutputDeserialize.SpecificType` | `object or string` | &#10006 |  | Configuration for making deserializer deserialize into a specific C# object, if set to null will deserialize to default deserilizer's C# object |
+| `Sessions[].Transactions[].OutputDeserialize.SpecificType.TypeFullName` | `string` | &#10004 |  | The full name (including path) of the type |
+| `Sessions[].Transactions[].OutputDeserialize.SpecificType.AssemblyName` | `string or null` | &#10006 |  | The name of the assembly the type is located in, If no value is given by default tries to take the entry assembly |
+| `Sessions[].Transactions[].Parallel` | `object or string` | &#10006 |  | Optional worker limit for this transaction. Omit for sequential execution. Workers share the transactor, and completion order is not guaranteed. |
+| `Sessions[].Transactions[].Parallel.Parallelism` | `integer or string` | &#10004 |  | Maximum concurrent workers within one publisher or transaction action. A chunk publisher assigns one chunk to each worker. Each action uses its own worker limit; protocol connection limits can further serialize operations. |
+| `Sessions[].Transactions[].Temporal` | `object or string` | &#10006 |  | Starts one named standalone Temporal activity per input and waits for its decoded result |
+| `Sessions[].Transactions[].Temporal.ActivityName` | `string` | &#10004 |  | Registered activity name. |
+| `Sessions[].Transactions[].Temporal.Namespace` | `string` | &#10004 |  | Temporal namespace containing the activity. |
+| `Sessions[].Transactions[].Temporal.ScheduleToCloseTimeoutMs` | `integer or string` | &#10004 |  | Remote timeout in milliseconds, including queueing and retries. |
+| `Sessions[].Transactions[].Temporal.TargetHost` | `string` | &#10004 |  | Temporal service address, including port. |
+| `Sessions[].Transactions[].Temporal.TaskQueue` | `string` | &#10004 |  | Task queue polled by the customer worker. |
+| `Sessions[].Transactions[].Temporal.Tls` | `string or true/false` | &#10006 | False | Enable TLS for the Temporal connection. Defaults to plaintext. |
+| `Sessions[].Transactions[].Temporal.S3` | `object or string` | &#10006 |  | Optional external payload storage shared with the worker. |
+| `Sessions[].Transactions[].Temporal.S3.AccessKey` | `string` | &#10004 |  | S3 account access key |
+| `Sessions[].Transactions[].Temporal.S3.Region` | `string` | &#10004 |  | Required signing region for the Temporal S3 endpoint. |
+| `Sessions[].Transactions[].Temporal.S3.SecretKey` | `string` | &#10004 |  | S3 account secret access key |
+| `Sessions[].Transactions[].Temporal.S3.ServiceURL` | `string` | &#10004 |  | S3 service url |
+| `Sessions[].Transactions[].Temporal.S3.StorageBucket` | `string` | &#10004 |  | Name of S3 bucket |
+| `Sessions[].Transactions[].Temporal.S3.ForcePathStyle` | `string or true/false` | &#10006 | True | When true, requests will always use path style addressing |
+| `Sessions[].Transactions[].Temporal.TlsCertificates` | `object or string` | &#10006 |  | Optional PEM files for custom trust and mutual TLS. Requires Tls to be enabled. |
+| `Sessions[].Transactions[].Temporal.TlsCertificates.ClientCertificatePath` | `string or null` | &#10006 |  | PEM client certificate chain. Requires ClientPrivateKeyPath. |
+| `Sessions[].Transactions[].Temporal.TlsCertificates.ClientPrivateKeyPath` | `string or null` | &#10006 |  | PEM client private key. Requires ClientCertificatePath. |
+| `Sessions[].Transactions[].Temporal.TlsCertificates.ServerRootCaPath` | `string or null` | &#10006 |  | Optional PEM file containing trusted server root certificates. |
+
+## Edge cases {: #edge-cases}
+
+- Empty default cells mean the schema does not define a default value for that field.
+- Required status applies to the immediate parent object shown by the property path.
+
+## See also {: #see-also}
+
+- [YAML scaffold](transactions-yamlView.md)
+- [Overview](../overview.md)
+
+
+## Transactions Configurations Yaml View
+
+Source: /qaas/userInterfaces/runner/configurationSections/sessions/types/transactions-yamlView/
+Type: reference
+Applies to: runner
+Summary: Transaction YAML scaffold for HTTP or gRPC request-response actions.
+
+# Transactions Configurations Yaml View
+
+> TL;DR — Copy this schema-derived YAML scaffold, replace placeholder values, and use the table view for field descriptions.
+
+## When to use {: #when-to-use}
+
+Use this page when you need the generated YAML shape for this configuration section and want every emitted field in one block.
+
+## YAML configuration {: #yaml-configuration}
+
+The scaffold follows the generated schema order. String placeholders are quoted, optional lists render as `[]`, and numeric placeholders use schema minimums when they exist.
+
+## Minimal example {: #minimal-example}
+
+```yaml
+Transactions:
+  - Name: 'value'
+    TimeoutMs: 0
+    Iterations: 1
+    Loop: False
+    SendEmptyRequest: False
+    SleepTimeMs: 0
+    Stage: 2
+    DataSourceNames: []
+    DataSourcePatterns: []
+    Policies:
+      - AdvancedLoadBalance:
+          Stages:
+            - Rate: 1.0
+              Amount: 1
+              TimeIntervalMs: 1000
+              TimeoutMs: 0
+        Count:
+          Count: 0
+        IncreasingLoadBalance:
+          MaxRate: 1
+          StartRate: 1
+          RateIncrease: 1
+          RateIncreaseIntervalMs: 1000
+          TimeIntervalMs: 1000
+        LoadBalance:
+          Rate: 1.0
+          TimeIntervalMs: 1000
+        Timeout:
+          TimeoutMs: 0
+    Grpc:
+      AssemblyName: 'value'
+      Host: 'value'
+      Port: 0
+      ProtoNameSpace: 'value'
+      RpcName: 'value'
+      ServiceName: 'value'
+    Http:
+      BaseAddress: 'value'
+      Method: 'Post'
+      Headers: {}
+      MessageSendRetriesIntervalMs: 1000
+      Port: 8080
+      RequestHeaders: {}
+      Retries: 1
+      Route: ''
+      JwtAuth:
+        Secret: 'value'
+        BuildJwtConfig: True
+        Claims: {}
+        HierarchicalClaims: 'value'
+        HttpAuthScheme: 'Bearer'
+        JwtAlgorithm: 'HMACSHA256Algorithm'
+    InputDataFilter:
+      Body: True
+      MetaData: True
+      Timestamp: True
+    InputSerialize:
+      Serializer: 'Binary'
+    OutputDataFilter:
+      Body: True
+      MetaData: True
+      Timestamp: True
+    OutputDeserialize:
+      Deserializer: 'Binary'
+      SpecificType:
+        TypeFullName: 'value'
+        AssemblyName: 'value'
+    Parallel:
+      Parallelism: 1
+    Temporal:
+      ActivityName: 'value'
+      Namespace: 'value'
+      ScheduleToCloseTimeoutMs: 1
+      TargetHost: 'value'
+      TaskQueue: 'value'
+      Tls: False
+      S3:
+        AccessKey: 'value'
+        Region: 'value'
+        SecretKey: 'value'
+        ServiceURL: 'value'
+        StorageBucket: 'value'
+        ForcePathStyle: True
+      TlsCertificates:
+        ClientCertificatePath: 'value'
+        ClientPrivateKeyPath: 'value'
+        ServerRootCaPath: 'value'
+```
+
+## Realistic example {: #realistic-example}
+
+Start with the minimal scaffold, replace placeholder values with project values, and keep only the optional branches that this configuration needs.
+
+## Edge cases {: #edge-cases}
+
+- Optional arrays are emitted as `[]`; add entries only when the section needs that collection.
+- Placeholder-style strings are quoted so YAML parsers keep them as scalar values.
+
+## See also {: #see-also}
+
+- [Configuration table](transactions-tableView.md)
+- [Overview](../overview.md)
+
+
+## Transactions
+
+Source: /qaas/userInterfaces/runner/configurationSections/sessions/types/transactions/
+Type: reference
+Applies to: runner
+Summary: Transactions are communication actions that both send and receive data from the system. Every transaction creates both an Input and an Output in SessionData with its own name.
+
+# Transactions
+
+> TL;DR — Transactions are communication actions that both send and receive data from the system. Every transaction creates both an Input and an Output in SessionData with its own name.
+
+Transactions are communication actions that both send and receive data from the system. Every transaction creates both an `Input` and an `Output` in `SessionData` with its own name.
+
+Transactions represent request/response actions. At runtime a transaction resolves configured data sources, serializes each input item when needed, calls the selected transactor, records the sent item as session `Input`, and records a response as session `Output` when the transactor returns one. Input and output items receive matching indexes within each source pass. Transactions can run in fixed iterations or loop mode, sleep between iterations, and stop early when the policy chain returns false.
+
+Use this page for behavior and YAML shape. The same action can be built in C# with the [TransactionBuilder API](../../../../../../qaas/functions/builders/transactions.md); that page is the function reference for the code-first surface.
+
+**Table Property Path** - `Sessions[].Transactions[]`
+
+## Parallel requests and stress workloads {: #parallel-requests}
+
+Transactions support `Parallel.Parallelism` in YAML and `.WithParallelism(n)` in code. Omit `Parallel` for sequential execution. A positive value bounds concurrent request/response operations within one transaction action; each worker uses the same transactor instance. Separate transaction actions have separate limits and clients. Input order, start order and completion order can differ. HTTP and gRPC match indexes identify pairs within one source pass and restart on each iteration; for looping or multi-iteration workloads, use an application correlation ID to identify requests across passes. Do not pair retained input and output by list position when responses can be absent.
+
+Parallel transactions materialize the selected input for each pass before executing requests. Use finite data-source sequences; an infinite generator cannot finish that preparation. `Iterations` counts passes through the selected input, `Loop: true` repeats passes until a policy stops, and `SleepTimeMs` pauses between passes. `SendEmptyRequest: true` supplies one bodyless GET per pass, so raising the worker count does not multiply those requests. For concurrent GET load, use a finite multi-item source or multiple independently named empty-request actions.
+
+This session fragment posts a reusable, nonempty `Requests` source containing byte-array request bodies. It permits up to eight request/response operations, targets 100 requests/s across the action, and stops through a 60-second policy:
+
+```yaml
+Sessions:
+  - Name: HttpStress
+    Transactions:
+      - Name: PostRequests
+        Stage: 0
+        DataSourceNames: [Requests]
+        TimeoutMs: 5000
+        Loop: true
+        Parallel:
+          Parallelism: 8
+        Policies:
+          - LoadBalance:
+              Rate: 100
+              TimeIntervalMs: 1000
+          - Timeout:
+              TimeoutMs: 60000
+        Http:
+          Method: Post
+          BaseAddress: https://api.example.com
+          Port: 443
+          Route: /events
+          Retries: 1
+          Headers:
+            Content-Type: application/json
+```
+
+```csharp
+using System.Collections.Generic;
+using QaaS.Framework.Policies;
+using QaaS.Framework.Policies.ConfigurationObjects;
+using QaaS.Framework.Protocols.ConfigurationObjects.Http;
+using QaaS.Runner.Sessions.Actions.Transactions.Builders;
+using QaaS.Runner.Sessions.Session.Builders;
+
+static SessionBuilder CreateHttpStressSession(string dataSourceName, string baseAddress)
+{
+    var transaction = new TransactionBuilder()
+        .Named("PostRequests").AtStage(0)
+        .AddDataSource(dataSourceName)
+        .WithTimeout(5000).InLoops().WithParallelism(8)
+        .AddPolicy(new PolicyBuilder().WithLoadBalance(
+            new LoadBalancePolicyConfig { Rate = 100, TimeIntervalMs = 1000 }))
+        .AddPolicy(new PolicyBuilder().WithTimeout(
+            new TimeoutPolicyConfig { TimeoutMs = 60000 }))
+        .Configure(new HttpTransactorConfig
+        {
+            Method = HttpMethods.Post, BaseAddress = baseAddress,
+            Port = 443, Route = "/events", Retries = 1,
+            Headers = new Dictionary<string, string> { ["Content-Type"] = "application/json" }
+        });
+    return new SessionBuilder().Named("HttpStress").AddTransaction(transaction);
+}
+```
+
+The example requires the configured data source and a compatible HTTP endpoint; replace the address and authentication as needed. For gRPC, configure its generated client/method and Protobuf input instead of HTTP, with the same action-level parallelism and policies.
+
+Policy evaluation is serialized across workers. `Rate` is an aggregate operation target for this action, not a per-worker target. Count and rate policies count request/response operations, including operations that return no response. HTTP retries can issue multiple network attempts for one operation. An empty loop input performs no requests and does not reach policy evaluation. The timeout policy is checked after operations and does not cancel requests already in flight; `TimeoutMs` and protocol retry settings govern those calls. Operations in progress can finish after a stop condition fires.
+
+For an unpaced capacity test, omit `LoadBalance` and retain a finite input/iteration count or stopping policy. Start with a small worker count, measure response latency and errors, and increase gradually. Multiple simultaneous actions multiply the total offered load. Runner retains inputs/outputs for assertions, so bound run duration and payload size as well as workers.
+
+## Input selection and empty GET requests {: #input-selection-and-empty-get-requests}
+
+Transactions are data-driven by default. `DataSourceNames` and `DataSourcePatterns` select the input items, and the transaction sends one request for each selected item during each `Iterations` cycle. A selector that matches no runtime data sends no requests; multiple selected items each produce a request in every cycle.
+
+When `SendEmptyRequest` is false, which is the default, at least one selector property must be present. Omitting both selector properties, setting both to `null`, or configuring only empty YAML sequences such as `DataSourceNames: []` fails validation. Empty YAML sequences are treated as absent during configuration binding, so use `SendEmptyRequest: true` when the transaction should send a request without input data. A code-first builder accepts a non-null empty selector array, which produces no requests; it does not select a bodyless GET.
+
+Set `SendEmptyRequest: true` to opt into one request with no entity body per `Iterations` cycle. Loop mode likewise sends one empty request per loop cycle, independently of available data sources. Empty-request mode has these constraints:
+
+- The transaction must use `Http.Method: Get`; other HTTP methods and gRPC are rejected.
+- `DataSourceNames` and `DataSourcePatterns` must be omitted, `null`, or empty. Any selector entry is rejected.
+- `InputSerialize` must be omitted because there is no input body to serialize.
+
+```yaml
+Transactions:
+  - Name: ReadHealth
+    TimeoutMs: 5000
+    Iterations: 2
+    SendEmptyRequest: true
+    Http:
+      Method: Get
+      BaseAddress: http://service.example
+      Port: 8080
+      Route: /health
+```
+
+The example sends exactly two bodyless `GET /health` requests. In code-first configuration, call `TransactionBuilder.WithEmptyRequest()` for the same behavior.
+
+## Http {: #http}
+
+Sends an HTTP request and stores the HTTP response when one arrives. The protocol builds a fresh `HttpRequestMessage` for each retry, uses item metadata to override the configured URI or headers when present, captures the response body, status code, reason phrase, HTTP version, content headers, response headers, and trailing headers, and returns no output when the final attempt times out or fails with an HTTP transport exception.
+
+**Table Property Path** - `Sessions[].Transactions[].Http`
+
+```yaml
+Http: {}
+```
+
+### Supported HTTP methods {: #supported-http-methods}
+
+Set `Http.Method` to one of the configuration values below.
+
+| HTTP method | `Http.Method` value |
+| --- | --- |
+| GET | `Get` |
+| POST | `Post` |
+| PUT | `Put` |
+| DELETE | `Delete` |
+| HEAD | `Head` |
+| PATCH | `Patch` |
+| OPTIONS | `Options` |
+
+### HTTP metadata {: #released-http-metadata}
+
+Per-item metadata is supplied by a generator as `Data<object>.MetaData.Http`; it is not a set of extra properties under YAML `Sessions[].Transactions[].Http`.
+
+| SDK field | Outgoing Runner request | Captured Runner response |
+| --- | --- | --- |
+| `Uri` | Destination override, including path and query | Effective request URI |
+| `Route` | Route override when `Uri` is absent | Not populated |
+| `Method` | HTTP method token override | Effective request method |
+| `Headers` | Content headers; non-null replaces the configured dictionary | Response content headers |
+| `RequestHeaders` | Request headers; non-null replaces the configured dictionary | Not populated |
+| `ResponseHeaders` | Not a request option | Response headers other than content headers |
+| `StatusCode` | Not a request option | Response status |
+| `ReasonPhrase` | Not a request option | Response reason phrase |
+| `Version` | Not a request version selector | Observed response version |
+| `TrailingHeaders` | Not sent as request trailers | Response trailers after reading the body |
+| `PathParameters` | Values for route placeholders | Not populated |
+| `QueryParameters` | Encoded query pairs appended to the destination | Not populated |
+
+A null header dictionary inherits configuration; an empty dictionary removes that category's configured defaults. Client-level JWT authentication is separate; explicitly supply `Authorization` to override it. Place `Content-Type` in `Headers`, not `RequestHeaders`. Invalid header names, values or categories fail validation in the HTTP client. Captured comma-joined header strings do not represent a lossless multivalue-header round trip.
+
+### Destination and method selection {: #native-http-metadata}
+
+A generator can select the destination, method and parameter values for each item:
+
+```csharp
+new Http
+{
+    Route = "users/{id}",
+    PathParameters = new Dictionary<string, string> { ["id"] = userId },
+    QueryParameters = new Dictionary<string, string> { ["page"] = "2" },
+    Method = "PATCH"
+};
+```
+
+- Destination precedence: `Uri` wins over item `Route`, which wins over configured `Route`. An explicit URI bypasses path substitution, including when replaying captured metadata. Relative `Uri` values resolve against the configured base **directory** using normal URI resolution.
+- Routes append to the configured base path with one boundary slash. An absolute or authority-relative route is rejected; use `Uri` when changing the destination authority. An explicit configured port overrides the base URI's port; `Port: null` uses the port from `BaseAddress`. The configured default is 8080.
+- `{name}` placeholders are substituted only in the path. Values are unescaped strings and are encoded as individual segments. Missing/null values and path-parameter values exactly equal to `.` or `..` fail before network I/O; extra dictionary keys are allowed. This check applies to substituted `PathParameters` values. Literal dot segments in `Route` are not rejected and may be normalized by URI resolution, so validate dynamic routes separately when they must stay under the configured base path. Query text is not a path template.
+- `QueryParameters` are encoded and appended to the selected destination, including an explicit `Uri`. Existing pairs are retained, including duplicate keys. Null/empty dictionaries add nothing; empty string values are allowed, null values are rejected. The dictionary cannot itself represent repeated keys.
+- Null `Method` inherits the action method. Other values must be valid HTTP method tokens. Each retry resolves metadata into a fresh request without changing shared configuration or the metadata dictionary. The configured method applies when item `Method` is null.
+- Response metadata also captures the effective request `Uri` and `Method`. `Version`, status and response header fields remain observations, not outgoing request controls.
+- `Retries` counts total attempts, including the first. HTTP error statuses are returned as responses; only transport exceptions and timeouts trigger retries. Invalid metadata fails before sending.
+
+### HTTP PATCH {: #http-patch}
+
+Configure an HTTP PATCH transaction with the content type required by the endpoint:
+
+```yaml
+Http:
+  Method: Patch
+  BaseAddress: https://api.example.com
+  Port: 443
+  Route: /items/42
+  Headers:
+    Content-Type: application/merge-patch+json
+```
+
+Supply the patch document through the transaction's selected data source and
+input serializer. The request sends that payload with the configured content
+headers and request headers, and captures the response body and status metadata.
+Use `application/json-patch+json` when the API expects a JSON Patch operations
+array instead of a Merge Patch document. The per-message metadata override
+`MetaData.Http.Method = "PATCH"` selects PATCH for an individual item. Retry
+settings behave as described above for the HTTP transactor.
+
+## Grpc {: #grpc}
+
+Invokes a gRPC method with Protobuf message input and output. The protocol loads the configured assembly, resolves the generated service client and RPC method, calls it with a deadline based on the action timeout, stores the returned `IMessage` as output, and returns no output when the call deadline is exceeded.
+
+**Table Property Path** - `Sessions[].Transactions[].Grpc`
+
+```yaml
+Grpc: {}
+```
+
+???- info "Data Structure"
+    === ":octicons-file-code-16: `Input`"
+        ```yaml
+        Body: <Google.Protobuf.IMessage>
+        ```
+    === ":octicons-file-code-16: `Output`"
+        ```yaml
+        Body: <Google.Protobuf.IMessage>
+        ```
+
+## Temporal standalone activities {: #temporal}
+
+Use a Temporal transaction to test **one registered activity per input**. For example, a worker registers an activity named `Echo` that accepts a string and returns `"dotnet:" + input`. Runner can send `alpha` and `beta`, wait for the two results and give a QaaS assertion the original inputs alongside `dotnet:alpha` and `dotnet:beta`.
+
+### Prepare the service and worker {: #temporal-prerequisites}
+
+Runner 4.11.0-beta.1 and Framework 1.9.0-beta.1 include this transaction. The service must support standalone activities. An *activity* is a named function in a worker process. The worker polls a task queue in a namespace. Runner sends requests to the Temporal frontend, and the service dispatches them to that worker. Set `ActivityName` to the **registered name**, which can differ from the C# method name. Use the frontend's gRPC address in `TargetHost`; the web UI and the worker's own address serve different purposes.
+
+Confirm that the frontend permits starting standalone activities and reading their results in the selected namespace. Omitting `Tls` selects plaintext gRPC for a local development frontend. For an encrypted connection, set `Tls: true` inside `Temporal`. The worker configures its own connection to the frontend.
+
+#### Connect with TLS or mutual TLS
+
+With `Tls: true` alone, Runner verifies the frontend certificate against the SDK's default trust roots. Set `TargetHost` to the DNS name and port of the TLS listener. The certificate must cover that name, or the IP address if you connect by IP. When your on-premises CA is outside the default trust store, mount its public PEM trust bundle on the Runner machine and set `TlsCertificates.ServerRootCaPath`.
+
+For mutual TLS, also mount the client certificate chain with the client leaf certificate first and its matching unencrypted PEM private key. The listener must trust the CA that issued the client certificate. These fields belong under the transaction's `Temporal` configuration:
+
+```yaml
+Temporal:
+  TargetHost: temporal.internal:7233
+  Namespace: default
+  TaskQueue: qaas-native
+  ActivityName: Echo
+  ScheduleToCloseTimeoutMs: 120000
+  Tls: true
+  TlsCertificates:
+    ServerRootCaPath: /run/temporal/ca.pem
+    ClientCertificatePath: /run/temporal/client.pem
+    ClientPrivateKeyPath: /run/temporal/client.key
+```
+
+For server-authenticated TLS, omit both client fields. For default trust, omit `ServerRootCaPath`. The certificate settings require `Tls: true`. Supply file paths in YAML and grant the Runner process read access to the mounted files. Keep private-key contents in the mount. For a .NET worker, set `TemporalClientConnectOptions.Tls` to a `TlsOptions` instance. Its corresponding properties are `ServerRootCACert`, `ClientCert` and `ClientPrivateKey` and take PEM file bytes. Give the worker its own authorized client identity when the listener requires mTLS.
+
+For a local plaintext test with Temporal CLI 1.10.1, start a development service with standalone activities enabled:
+
+```sh
+temporal server start-dev --ip 127.0.0.1 --port 7233 --dynamic-config-value activity.enableStandalone=true
+```
+
+In a .NET console project with the `Temporalio` package (the Runner integration uses 1.22.0), save the following as `EchoActivities.cs`:
+
+```csharp
+using Temporalio.Activities;
+
+public static class EchoActivities
+{
+    [Activity("Echo")]
+    public static string Echo(string input) => "dotnet:" + input;
+}
+```
+
+Save the worker entry point as `Program.cs` in the same project. Start it before running the QaaS session and leave it polling until the session finishes. Press Ctrl+C to stop it.
+
+```csharp
+using Temporalio.Client;
+using Temporalio.Worker;
+
+using var shutdown = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    shutdown.Cancel();
+};
+var client = await TemporalClient.ConnectAsync(new("localhost:7233") { Namespace = "default" });
+using var worker = new TemporalWorker(client,
+    new TemporalWorkerOptions("qaas-native").AddActivity(EchoActivities.Echo));
+try
+{
+    await worker.ExecuteAsync(shutdown.Token);
+}
+catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
+{
+    // Ctrl+C requested a graceful worker shutdown.
+}
+```
+
+### Deploy inside an air gap {: #temporal-air-gap}
+
+The running transaction needs the internal Temporal frontend and a polling worker. Small payloads can stay entirely within Temporal. If you enable S3 offload, both client and worker also need the internal object-store endpoint. Other actions, reporters, hooks or logging sinks in your test may have their own destinations. The example below uses local reporting and disables remote log shipping.
+
+For the portable, framework-dependent deployment below, install the .NET 10 runtime for the host operating system and architecture. For a RID-specific or self-contained publish, also stage the SDK runtime and app-host packs for that target before restore. The `Temporalio` NuGet package carries a native bridge. Keep the native runtime assets with the published application. On Linux, install it on a filesystem that permits executable mappings. If the loader reports `failed to map segment from shared object` for `libtemporalio_sdk_core_c_bridge.so`, check the deployment mount for `noexec` and move the publish directory to an approved application mount. The test host does not need the Temporal CLI when it uses an existing service.
+
+To **build from source** inside the air gap, stage the .NET 10 SDK and a local NuGet source first:
+
+1. Use `qaas-packages.zip` and `not-qaas-packages.zip` from the PackageMirror release containing your Runner and Framework versions. The second archive supplies third-party dependencies, including the Temporal SDK, S3 driver and AWS SDK. Import the `.nupkg` files from both archives into an internal NuGet server, or collect them in one flat directory. Pointing NuGet at the archive's parent folder does not make its nested packages discoverable.
+2. Add your site's matching `QaaS.Configuration` package to the local source. Framework Executions 1.9.0-beta.1 requests version 1.0.3, and PackageMirror intentionally excludes it. Include any extra packages your worker and custom hooks use.
+3. Put a `NuGet.airgap.config` alongside the test project. Point the source at your internal package folder or internal NuGet server. The example uses a folder containing the staged packages.
+
+```xml
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="on-prem" value="/srv/nuget/qaas" />
+  </packageSources>
+  <fallbackPackageFolders><clear /></fallbackPackageFolders>
+</configuration>
+```
+
+With a fresh package directory, restore from the local source and publish. Substitute your project filename. The example uses a feed without an advisory service; perform your organization's dependency audit when preparing the offline feed.
+
+```sh
+dotnet restore MyTest.csproj --configfile NuGet.airgap.config --packages ./offline-packages --no-http-cache -p:NuGetAudit=false
+dotnet publish MyTest.csproj -c Release --no-restore -o ./published
+```
+
+Copy the publish directory and the test YAML to the Runner host. From the directory containing the YAML, run `dotnet ./published/MyTest.dll run echo.qaas.yaml --send-logs false`. If you use a separate .NET worker, restore and publish its project from the same local source. The operator of an existing worker can instead confirm its namespace, queue, activity name and payload contract.
+
+### Run a complete session {: #temporal-run}
+
+In your .NET 10 test project, install the Runner package. It brings in the matching Framework dependency.
+
+```sh
+dotnet add package QaaS.Runner --version 4.11.0-beta.1
+```
+
+Add these two public hooks to your test project. The generator supplies two distinct inputs. The assertion checks for session failures, verifies that both replies arrived and matches each reply to its input by `IoMatchIndex`. It also checks that the sent and received records refer to the same activity execution.
+
+```csharp
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using QaaS.Framework.SDK.DataSourceObjects;
+using QaaS.Framework.SDK.Hooks.Assertion;
+using QaaS.Framework.SDK.Hooks.Generator;
+using QaaS.Framework.SDK.Session.DataObjects;
+using QaaS.Framework.SDK.Session.SessionDataObjects;
+
+public sealed class EchoInputs : BaseGenerator<object>
+{
+    public override IEnumerable<Data<object>> Generate(
+        IImmutableList<SessionData> sessions, IImmutableList<DataSource> sources)
+    {
+        yield return new Data<object> { Body = "alpha" };
+        yield return new Data<object> { Body = "beta" };
+    }
+}
+
+public sealed class CheckEcho : BaseAssertion<object>
+{
+    public override bool Assert(
+        IImmutableList<SessionData> sessions, IImmutableList<DataSource> sources)
+    {
+        var session = sessions.Single();
+        if (session.SessionFailures.Count > 0)
+        {
+            AssertionMessage = session.SessionFailures.First().Reason.Message;
+            return false;
+        }
+
+        var sent = session.Inputs!.Single(action => action.Name == "invoke-echo").Data;
+        var received = session.Outputs!.Single(action => action.Name == "invoke-echo").Data;
+        var expected = sent.ToDictionary(item => item.MetaData!.IoMatchIndex!.Value);
+
+        foreach (var reply in received)
+        {
+            if (reply.MetaData?.IoMatchIndex is not int index ||
+                !expected.Remove(index, out var request) ||
+                request.MetaData?.Temporal is not { } execution ||
+                reply.MetaData.Temporal != execution ||
+                !Equals(reply.Body, "dotnet:" + request.Body))
+            {
+                AssertionMessage = "An echo reply had an unexpected index, execution ID or body.";
+                return false;
+            }
+        }
+
+        AssertionMessage = $"Received {received.Count} replies for {sent.Count} inputs.";
+        return sent.Count == 2 && expected.Count == 0;
+    }
+}
+```
+
+Save the following configuration as `echo.qaas.yaml` in the test project. `DataSourceNames` selects the generator output. `Transactions[].Name` identifies the input and output collections exposed to assertions. `Temporal.ActivityName` selects the remote operation.
+
+```yaml
+MetaData:
+  Team: example
+  System: echo-worker
+
+DataSources:
+  - Name: echo-inputs
+    Generator: EchoInputs
+
+Sessions:
+  - Name: native-activity-test
+    Transactions:
+      - Name: invoke-echo
+        DataSourceNames: [echo-inputs]
+        Parallel:
+          Parallelism: 2
+        TimeoutMs: 30000
+        Temporal:
+          TargetHost: localhost:7233
+          Namespace: default
+          TaskQueue: qaas-native
+          ActivityName: Echo
+          ScheduleToCloseTimeoutMs: 120000
+
+Assertions:
+  - Name: check-echo
+    Assertion: CheckEcho
+    SessionNames: [native-activity-test]
+```
+
+Run the session from the QaaS test project while the worker is polling:
+
+```sh
+dotnet run --no-restore -- run echo.qaas.yaml --send-logs false
+```
+
+A successful run reports two matching replies and exits with code 0. Each input and output has a timestamp and, with the default data filters, `MetaData.Temporal.ActivityId`, the accepted `RunId` when available, and `MetaData.IoMatchIndex`. Keep the body and metadata in both data filters when using the example assertion.
+
+### Configure the same action in C# {: #temporal-builder}
+
+Add the following transaction to the session builder used by your test. Use the same data source and assertion as in the YAML example. `WithTimeout` configures the local wait, and `Configure` selects the protocol.
+
+```csharp
+using QaaS.Framework.Protocols.ConfigurationObjects.Temporal;
+using QaaS.Runner.Sessions.Actions.Transactions.Builders;
+using QaaS.Runner.Sessions.Session.Builders;
+
+static void AddEchoTransaction(SessionBuilder session)
+{
+    session.AddTransaction(new TransactionBuilder()
+        .Named("invoke-echo")
+        .AddDataSource("echo-inputs")
+        .WithParallelism(2)
+        .WithTimeout(30000)
+        .Configure(new TemporalTransactorConfig
+        {
+            TargetHost = "localhost:7233",
+            Namespace = "default",
+            TaskQueue = "qaas-native",
+            ActivityName = "Echo",
+            ScheduleToCloseTimeoutMs = 120000
+        }));
+}
+```
+
+### Match the worker's argument and result types {: #temporal-types}
+
+Each selected QaaS body supplies **one positional argument**. An array body passes one array to the worker. A null body passes one null argument. To pass multiple values, define a single request object with named fields and register the worker to accept that type. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
+
+| Worker result | Body available to the assertion |
+| --- | --- |
+| String | A .NET `string` |
+| JSON object or array | A `System.Text.Json.JsonElement`. Use `GetProperty` or `EnumerateArray` to inspect it. |
+| JSON number or Boolean | A `JsonElement`. Use the accessor that matches the worker contract, such as `GetInt32` or `GetBoolean`. |
+| Binary payload with the SDK's binary encoding | A `byte[]` |
+| Successful null or void result | An output record with a null body. A failed call is reported as a session failure. |
+
+Each iteration starts a new execution for every selected input. With the example's two inputs, `Iterations: 2` produces four starts and four expected replies. Adjust the assertion's expected count accordingly. Match indices are unique within a Temporal transaction across its iterations. A new action or run has its own indices. Use the activity and run IDs to look up an individual execution in Temporal. Each pending activity occupies a Runner parallelism slot until the call returns, and Runner retains session data for assertions.
+
+### Configure S3 for large bodies {: #temporal-storage}
+
+Add the following block **inside `Temporal`** when a request or reply can exceed the service payload limit. Provision a bucket and configure the worker's Temporal data converter to use compatible external storage. Both processes need network access, credentials that can perform their respective bucket and object operations, and access to any bucket encryption keys. Keep the objects available until both sides have finished reading them.
+
+```yaml
+S3:
+  StorageBucket: temporal-payloads
+  ServiceURL: ${variables:temporalS3Endpoint}
+  ForcePathStyle: true
+  Region: ${variables:temporalS3Region}
+  AccessKey: ${variables:temporalS3AccessKey}
+  SecretKey: ${variables:temporalS3SecretKey}
+```
+
+Supply the referenced variables through your deployment's secret and configuration mechanism. For a local QaaS variables file, put the four `temporalS3...` keys under a top-level `variables:` mapping. Pass its path with `-w`, for example `dotnet run --no-restore -- run echo.qaas.yaml -w Variables/local.yaml --send-logs false`. `ServiceURL` is the S3 endpoint, and `StorageBucket` is the existing bucket name. `ForcePathStyle` defaults to true and is useful for local S3-compatible services. Whenever you configure `Temporal.S3`, set `Region` to the signing region your endpoint expects and configure the worker with the same value. Runner rejects a missing, empty or whitespace-only region before creating the S3 client, even if `AWS_REGION` is set. For inline payloads, omit the entire `S3` block. Inline transactions require no region.
+
+For the .NET worker above, reference `Temporalio.Extensions.Aws.S3Driver.AwsSdk` 1.22.0 and the same `AWSSDK.S3` version as the Runner deployment. Add the namespaces `Amazon.S3`, `Temporalio.Converters`, `Temporalio.Extensions.Aws.S3Driver` and `Temporalio.Extensions.Aws.S3Driver.AwsSdk`. Replace the worker's `ConnectAsync` statement with the following code. These environment variable names belong to this worker example. Set their values from your on-prem configuration and secret store.
+
+```csharp
+static string Setting(string name) =>
+    Environment.GetEnvironmentVariable(name) ?? throw new InvalidOperationException($"Missing {name}");
+
+using var store = new AmazonS3Client(Setting("ECHO_S3_ACCESS_KEY"), Setting("ECHO_S3_SECRET_KEY"),
+    new AmazonS3Config
+    {
+        ServiceURL = Setting("ECHO_S3_ENDPOINT"),
+        AuthenticationRegion = Setting("ECHO_S3_REGION"),
+        ForcePathStyle = true
+    });
+var driver = new S3StorageDriver(new AwsSdkS3StorageDriverClient(store), Setting("ECHO_S3_BUCKET"));
+var client = await TemporalClient.ConnectAsync(new("localhost:7233")
+{
+    Namespace = "default",
+    DataConverter = DataConverter.Default with { ExternalStorage = new ExternalStorage(driver) }
+});
+```
+
+The driver checks an object with `HeadObject` before storing it. For a worker and Runner that each write and read large payloads, grant the equivalent of `GetObject` and `PutObject` on the objects, and `ListBucket` on the bucket. Without bucket listing permission, a missing key can appear as a 403 during the existence check. A consumer that only reads existing payloads needs object read access.
+
+With this configuration, the SDK offloads each encoded payload **at or above 256 KiB**, counting metadata and any codec output. Payloads below that size stay inline. A 256 KiB JSON document and a 256 KiB encoded payload can measure differently. Runner resolves a large result before recording it, so the same assertion compares small and large values. To verify both directions in a test bucket, use a 3 MiB argument, return a distinct value of at least 3 MiB, compare the entire result and check the bucket access log for a successful PUT and GET for each object. Provision the bucket before running the test. Runner does not create it.
+
+The S3 access-key pair authenticates object storage requests. The SDK labels the S3 driver experimental in 1.22.0. Keep client and worker compatible when upgrading, especially if stored results may outlive a deployment.
+
+### Choose timeouts and interpret failures {: #temporal-timeouts}
+
+`TimeoutMs` and `ScheduleToCloseTimeoutMs` are positive integer milliseconds. Runner applies `TimeoutMs` to the start acknowledgement, then starts a fresh wait of up to `TimeoutMs` for the accepted activity's result. With the example settings, acknowledgement can take up to 30 seconds and the result wait another 30 seconds. Temporal independently enforces the 120-second schedule-to-close budget, including queue time and remote retries.
+
+At Information level, follow one invocation by its `ActivityId`. The start event names the activity and task queue. The acceptance event adds the `RunId` and marks the start of the result wait. The completion event reports elapsed milliseconds from the start through result decoding. At Debug level, the configuration event shows the namespace, queue, both timeout budgets, and whether external storage is enabled.
+
+A Warning identifies a local timeout or shutdown and the wait it interrupted. An Error identifies the failed stage (`start`, `result`, or `decode`) and its classified cause. A run ID of `unknown` means the client has not received the acknowledgement. These lifecycle events omit argument and result bodies, S3 credentials, and raw remote exception messages.
+
+| Observation | How to investigate |
+| --- | --- |
+| TLS certificate file or identity validation failed during setup | Check the named configuration field, its mount and read permissions. Use a PEM certificate chain and matching private key for mTLS. Keep the key out of diagnostic output. |
+| TLS server certificate is untrusted, expired, or has a hostname mismatch | Check the issuing CA bundle, validity dates, system clock, and whether the certificate covers the host in `TargetHost`. |
+| TLS connection closed while starting the activity | Check the listener address and its logs. A listener that requires mTLS can close the connection for a missing or rejected client certificate. Check the client chain and key and the listener's trusted client CAs. |
+| Local wait expired during start | Use the logged activity ID to check whether Temporal accepted the request. An acknowledgement can be lost. Runner sends one start per input and iteration. Rerunning the test creates new IDs. |
+| Local wait expired after acceptance, or Runner exited | Look up the activity ID and run ID. Accepted work can still finish under its remote timeout. For a slow activity, increase the local wait if the test needs its final result. |
+| Remote activity timeout | Check the reported timeout type and the queue's pollers. Verify that the worker uses the configured namespace and queue, then inspect execution duration and retries. |
+| Remote application failure | Check the worker's execution history for the recorded IDs. Runner observes the terminal outcome after Temporal applies the activity's remote retry policy. |
+| Service RPC error | Check the reported phase and RPC status, the service address, namespace and the access requirements of your deployment. |
+| S3 failure or decode failure | Check which side wrote the argument or result, the endpoint, signing region, permissions and object lifetime. For decode errors, compare the worker's payload encoding with the client's converter. |
+
+## See also {: #see-also}
+
+- [Sessions](../overview.md)
+
+
+## Storages Configurations Table View
+
+Source: /qaas/userInterfaces/runner/configurationSections/storages/configurations/tableView/
+Type: reference
+Applies to: runner
+Summary: Storages Configurations Table View
+
+# Storages Configurations Table View
+
+> TL;DR — Use this generated field table to check property paths, types, required status, defaults, and descriptions.
+
+## When to use {: #when-to-use}
+
+Use this page when you need the exact field path or value type for a configuration section before editing YAML.
+
+## YAML configuration {: #yaml-configuration}
+
+The table below mirrors the schema used by the YAML scaffold page. Nested rows use dotted paths and `[]` for list items.
+
+| Property Path | Type | Required | Default | Description |
+| ------------- | ---- | -------- | ------- | ----------- |
+| `Storages` | `list or string or null` | &#10006 |  | External storages qaas inner objects can be stored in or retrieved from when using the `qaas act` (to create and store) or `qaas assert` (to retrieve and use) commands |
+| `Storages[]` | `object or string` | &#10006 |  |  |
+| `Storages[].JsonStorageFormat` | `one of [Indented / None]` | &#10006 |  | The storage format used when storing jsons. Options: [`Indented` - Formats the json with indents, more readable but less memory efficient /`None` - Formats the json without indents, less readable but more memory efficient ] |
+| `Storages[].FileSystem` | `object or string` | &#10006 |  | Supports storage as a file system directory |
+| `Storages[].FileSystem.Path` | `string` | &#10004 |  | The path of the directory containing the relevant files |
+| `Storages[].FileSystem.SearchPattern` | `string` | &#10006 |  | The search string to match against the names of files in path. This parameter can contain a combination of valid literal path and wildcard (&#42; and ?) characters, but it doesn't support regular expressions. |
+| `Storages[].S3` | `object or string` | &#10006 |  | Supports storage as an S3 bucket with a certain prefix |
+| `Storages[].S3.AccessKey` | `string` | &#10004 |  | S3 account access key |
+| `Storages[].S3.SecretKey` | `string` | &#10004 |  | S3 account secret access key |
+| `Storages[].S3.ServiceURL` | `string` | &#10004 |  | S3 service url |
+| `Storages[].S3.StorageBucket` | `string` | &#10004 |  | Name of S3 bucket |
+| `Storages[].S3.Delimiter` | `string` | &#10006 |  | The delimiter of the relevant objects in the s3 bucket |
+| `Storages[].S3.ForcePathStyle` | `string or true/false` | &#10006 | True | When true, requests will always use path style addressing |
+| `Storages[].S3.MaximumRetryCount` | `integer or string or null` | &#10006 |  | The maximum number of times to retry when an action against the S3 fails due to maximum S3 supported IOPS, if no value is given will retry indefinitely |
+| `Storages[].S3.Prefix` | `string` | &#10006 |  | The prefix of the relevant objects in the s3 bucket |
+| `Storages[].S3.SkipEmptyObjects` | `string or true/false` | &#10006 | True | Whether to skip the retrieval of empty s3 objects or not, if true skips them if false doesnt skip them |
+
+## Edge cases {: #edge-cases}
+
+- Empty default cells mean the schema does not define a default value for that field.
+- Required status applies to the immediate parent object shown by the property path.
+
+## See also {: #see-also}
+
+- [YAML scaffold](yamlView.md)
+- [Overview](../overview.md)
+
+
+## Storages Configurations Yaml View
+
+Source: /qaas/userInterfaces/runner/configurationSections/storages/configurations/yamlView/
+Type: reference
+Applies to: runner
+Summary: Storage configuration YAML example.
+
+# Storages Configurations Yaml View
+
+> TL;DR — Copy this schema-derived YAML scaffold, replace placeholder values, and use the table view for field descriptions.
+
+## When to use {: #when-to-use}
+
+Use this page when you need the generated YAML shape for this configuration section and want every emitted field in one block.
+
+## YAML configuration {: #yaml-configuration}
+
+The scaffold follows the generated schema order. String placeholders are quoted, optional lists render as `[]`, and numeric placeholders use schema minimums when they exist.
+
+## Minimal example {: #minimal-example}
+
+```yaml
+Storages:
+  - JsonStorageFormat: 'Indented'
+    FileSystem:
+      Path: 'value'
+      SearchPattern: ''
+    S3:
+      AccessKey: 'value'
+      SecretKey: 'value'
+      ServiceURL: 'value'
+      StorageBucket: 'value'
+      Delimiter: ''
+      ForcePathStyle: True
+      MaximumRetryCount: 0
+      Prefix: ''
+      SkipEmptyObjects: True
+```
+
+## Realistic example {: #realistic-example}
+
+Start with the minimal scaffold, replace placeholder values with project values, and keep only the optional branches that this configuration needs.
+
+## Edge cases {: #edge-cases}
+
+- Optional arrays are emitted as `[]`; add entries only when the section needs that collection.
+- Placeholder-style strings are quoted so YAML parsers keep them as scalar values.
+
+## See also {: #see-also}
+
+- [Configuration table](tableView.md)
+- [Overview](../overview.md)
