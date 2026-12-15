@@ -545,22 +545,42 @@ nav:
                       - Overview: probes/availableProbes/OsEditYamlConfigMap/overview.md
                       - Table View: probes/availableProbes/OsEditYamlConfigMap/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsEditYamlConfigMap/configuration/yamlView.md
+                  - OsEditYamlConfigMapAndRestart:
+                      - Overview: probes/availableProbes/OsEditYamlConfigMapAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsEditYamlConfigMapAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsEditYamlConfigMapAndRestart/configuration/yamlView.md
                   - OsChangeDeploymentEnvVars:
                       - Overview: probes/availableProbes/OsChangeDeploymentEnvVars/overview.md
                       - Table View: probes/availableProbes/OsChangeDeploymentEnvVars/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsChangeDeploymentEnvVars/configuration/yamlView.md
+                  - OsChangeDeploymentEnvVarsAndRestart:
+                      - Overview: probes/availableProbes/OsChangeDeploymentEnvVarsAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsChangeDeploymentEnvVarsAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsChangeDeploymentEnvVarsAndRestart/configuration/yamlView.md
                   - OsChangeStatefulSetEnvVars:
                       - Overview: probes/availableProbes/OsChangeStatefulSetEnvVars/overview.md
                       - Table View: probes/availableProbes/OsChangeStatefulSetEnvVars/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsChangeStatefulSetEnvVars/configuration/yamlView.md
+                  - OsChangeStatefulSetEnvVarsAndRestart:
+                      - Overview: probes/availableProbes/OsChangeStatefulSetEnvVarsAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsChangeStatefulSetEnvVarsAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsChangeStatefulSetEnvVarsAndRestart/configuration/yamlView.md
                   - OsUpdateDeploymentImage:
                       - Overview: probes/availableProbes/OsUpdateDeploymentImage/overview.md
                       - Table View: probes/availableProbes/OsUpdateDeploymentImage/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsUpdateDeploymentImage/configuration/yamlView.md
+                  - OsUpdateDeploymentImageAndRestart:
+                      - Overview: probes/availableProbes/OsUpdateDeploymentImageAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsUpdateDeploymentImageAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsUpdateDeploymentImageAndRestart/configuration/yamlView.md
                   - OsUpdateStatefulSetImage:
                       - Overview: probes/availableProbes/OsUpdateStatefulSetImage/overview.md
                       - Table View: probes/availableProbes/OsUpdateStatefulSetImage/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsUpdateStatefulSetImage/configuration/yamlView.md
+                  - OsUpdateStatefulSetImageAndRestart:
+                      - Overview: probes/availableProbes/OsUpdateStatefulSetImageAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsUpdateStatefulSetImageAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsUpdateStatefulSetImageAndRestart/configuration/yamlView.md
                   - OsExecuteCommandsInContainers:
                       - Overview: probes/availableProbes/OsExecuteCommandsInContainers/overview.md
                       - Table View: probes/availableProbes/OsExecuteCommandsInContainers/configuration/tableView.md
@@ -569,6 +589,10 @@ nav:
                       - Overview: probes/availableProbes/OsPodEndpointHealth/overview.md
                       - Table View: probes/availableProbes/OsPodEndpointHealth/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsPodEndpointHealth/configuration/yamlView.md
+                  - OsPatchObjectAndRestart:
+                      - Overview: probes/availableProbes/OsPatchObjectAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsPatchObjectAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsPatchObjectAndRestart/configuration/yamlView.md
                   - OsRestartPods:
                       - Overview: probes/availableProbes/OsRestartPods/overview.md
                       - Table View: probes/availableProbes/OsRestartPods/configuration/tableView.md
@@ -577,18 +601,34 @@ nav:
                       - Overview: probes/availableProbes/OsUpdateDeploymentResources/overview.md
                       - Table View: probes/availableProbes/OsUpdateDeploymentResources/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsUpdateDeploymentResources/configuration/yamlView.md
+                  - OsUpdateDeploymentResourcesAndRestart:
+                      - Overview: probes/availableProbes/OsUpdateDeploymentResourcesAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsUpdateDeploymentResourcesAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsUpdateDeploymentResourcesAndRestart/configuration/yamlView.md
                   - OsUpdateStatefulSetResources:
                       - Overview: probes/availableProbes/OsUpdateStatefulSetResources/overview.md
                       - Table View: probes/availableProbes/OsUpdateStatefulSetResources/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsUpdateStatefulSetResources/configuration/yamlView.md
+                  - OsUpdateStatefulSetResourcesAndRestart:
+                      - Overview: probes/availableProbes/OsUpdateStatefulSetResourcesAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsUpdateStatefulSetResourcesAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsUpdateStatefulSetResourcesAndRestart/configuration/yamlView.md
                   - OsScaleDeploymentPods:
                       - Overview: probes/availableProbes/OsScaleDeploymentPods/overview.md
                       - Table View: probes/availableProbes/OsScaleDeploymentPods/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsScaleDeploymentPods/configuration/yamlView.md
+                  - OsScaleDeploymentPodsAndRestart:
+                      - Overview: probes/availableProbes/OsScaleDeploymentPodsAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsScaleDeploymentPodsAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsScaleDeploymentPodsAndRestart/configuration/yamlView.md
                   - OsScaleStatefulSetPods:
                       - Overview: probes/availableProbes/OsScaleStatefulSetPods/overview.md
                       - Table View: probes/availableProbes/OsScaleStatefulSetPods/configuration/tableView.md
                       - YAML View: probes/availableProbes/OsScaleStatefulSetPods/configuration/yamlView.md
+                  - OsScaleStatefulSetPodsAndRestart:
+                      - Overview: probes/availableProbes/OsScaleStatefulSetPodsAndRestart/overview.md
+                      - Table View: probes/availableProbes/OsScaleStatefulSetPodsAndRestart/configuration/tableView.md
+                      - YAML View: probes/availableProbes/OsScaleStatefulSetPodsAndRestart/configuration/yamlView.md
           # qaas-docs-generator end: hook-probes
       - Processors:
           - Introduction: processors/index.md

@@ -33,6 +33,7 @@ ProbeConfiguration:
   IntervalBetweenDesiredStateChecksMs: 1000
   TimeoutWaitForDesiredStateSeconds: 300
   UseGlobalDict: False
+  WaitForPodEndpointHealth: False
   EnvVarsToRemove: []
   Openshift:
     Cluster: 'value'

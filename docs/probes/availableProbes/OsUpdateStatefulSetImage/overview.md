@@ -12,7 +12,7 @@ summary: "Updates the image of one container in a Kubernetes or OpenShift statef
 
 # OsUpdateStatefulSetImage
 
-> TL;DR — Updates the image of one container in a Kubernetes or OpenShift stateful set.
+> TL;DR — Sets DesiredImage on ContainerName in the named StatefulSet. Set ReplicaSetName to the StatefulSet name. By default the probe waits for the workload rollout. Set WaitForPodEndpointHealth to true to also require every desired replica to be Ready and pass its declared HTTP(S) (status 200) or TCP readiness and liveness checks in one round. The default is false. Runner needs workload get/update access. Endpoint checks also require pod list access, network access to pod IPs. TimeoutWaitForDesiredStateSeconds covers both stages. Recovery is saved after success.
 
 ## When to use {: #when-to-use}
 
