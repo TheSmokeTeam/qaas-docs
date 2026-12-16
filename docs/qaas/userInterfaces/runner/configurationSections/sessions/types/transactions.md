@@ -465,7 +465,9 @@ static void AddEchoTransaction(SessionBuilder session)
 
 ### Match the worker's argument and result types {: #temporal-types}
 
-Each selected QaaS body supplies **one positional argument**. An array body passes one array to the worker. A null body passes one null argument. To pass multiple values, define a single request object with named fields and register the worker to accept that type. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
+By default each selected QaaS body supplies **one positional argument**. An array body passes one array to the worker. A null body passes one null argument. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
+
+For a worker that accepts `(input, configuration)`, add `ConfigurationDataSource: settings` under `Temporal`. Define exactly one source named `settings` that yields exactly one item and select a separate primary source. Runner reads the settings once during initialization and excludes them from primary inputs even if a pattern matches both sources. Every call sends the selected input first and the shared configuration second. A worker that accepts a single request object can keep its named fields and omit this setting.
 
 | Worker result | Body available to the assertion |
 | --- | --- |
@@ -584,7 +586,9 @@ Parallel: {Parallelism: 2}
 AsyncRequests: true
 ```
 
-Keep the required `Temporal.ScheduleToCloseTimeoutMs` and transaction `TimeoutMs` unchanged. Increase parallelism only while workers have free slots. Check task queue delay, execution attempts and completed activity IDs. Runner applies a fresh local timeout to result retrieval after acceptance. A failed local wait can leave work running remotely. Inspect its state before replay. Include [S3 transfers](transactions.md#temporal-storage) when measuring large payloads.
+Use `AsyncRequests: true` only with a Framework.Protocols package that exposes a public `TransactAsync` on `TemporalProtocol`. Framework 1.9.1 supports shared configuration but requires synchronous calls, so omit `AsyncRequests` with that version.
+
+Keep the required `Temporal.ScheduleToCloseTimeoutMs` and transaction `TimeoutMs` unchanged. Increase parallelism only while workers have free slots. Check task queue delay, execution attempts and completed activity IDs. Runner applies a fresh local timeout to result retrieval after acceptance. A failed local wait can leave work running remotely. Inspect its state before replay. Include serialization and [S3 transfers](transactions.md#temporal-storage) for both the input and any shared configuration on every call.
 
 ## See also {: #see-also}
 
