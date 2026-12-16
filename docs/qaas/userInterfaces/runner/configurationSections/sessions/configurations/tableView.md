@@ -578,6 +578,7 @@ The table below mirrors the schema used by the YAML scaffold page. Nested rows u
 | `Sessions[].Transactions[].Temporal.ScheduleToCloseTimeoutMs` | `integer or string` | &#10004 |  | Remote timeout in milliseconds, including queueing and retries. |
 | `Sessions[].Transactions[].Temporal.TargetHost` | `string` | &#10004 |  | Temporal service address, including port. |
 | `Sessions[].Transactions[].Temporal.TaskQueue` | `string` | &#10004 |  | Task queue polled by the customer worker. |
+| `Sessions[].Transactions[].Temporal.ConfigurationDataSource` | `string or null` | &#10006 |  | Name of a source yielding one configuration item. Each activity receives (input, configuration). |
 | `Sessions[].Transactions[].Temporal.Tls` | `string or true/false` | &#10006 | False | Enable TLS for the Temporal connection. Defaults to plaintext. |
 | `Sessions[].Transactions[].Temporal.S3` | `object or string` | &#10006 |  | Optional external payload storage shared with the worker. |
 | `Sessions[].Transactions[].Temporal.S3.AccessKey` | `string` | &#10004 |  | S3 account access key |

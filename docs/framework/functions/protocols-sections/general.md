@@ -41,7 +41,7 @@ Use this page when you need the focused member list, signatures, and source note
     
     **Docstring**
     
-    Passes the input body as one activity argument, including array or null bodies.
+    Passes a TemporalActivityArguments pair as two arguments. Other bodies, including arrays and null, supply one argument.
 
 ## Edge cases {: #edge-cases}
 
