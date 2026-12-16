@@ -215,7 +215,7 @@ Use a Temporal transaction to test **one registered activity per input**. For ex
 
 ### Prepare the service and worker
 
-Runner 4.11.0-beta.1 and Framework 1.9.0-beta.1 include this transaction. The service must support standalone activities. An *activity* is a named function in a worker process. The worker polls a task queue in a namespace. Runner sends requests to the Temporal frontend, and the service dispatches them to that worker. Set `ActivityName` to the **registered name**, which can differ from the C# method name. Use the frontend's gRPC address in `TargetHost`; the web UI and the worker's own address serve different purposes.
+Runner 4.11.1 and Framework 1.9.1 include this transaction. The service must support standalone activities. An *activity* is a named function in a worker process. The worker polls a task queue in a namespace. Runner sends requests to the Temporal frontend, and the service dispatches them to that worker. Set `ActivityName` to the **registered name**, which can differ from the C# method name. Use the frontend's gRPC address in `TargetHost`; the web UI and the worker's own address serve different purposes.
 
 Confirm that the frontend permits starting standalone activities and reading their results in the selected namespace. Omitting `Tls` selects plaintext gRPC for a local development frontend. For an encrypted connection, set `Tls: true` inside `Temporal`. The worker configures its own connection to the frontend.
 
@@ -293,7 +293,7 @@ For the portable, framework-dependent deployment below, install the .NET 10 runt
 To **build from source** inside the air gap, stage the .NET 10 SDK and a local NuGet source first:
 
 1. Use `qaas-packages.zip` and `not-qaas-packages.zip` from the PackageMirror release containing your Runner and Framework versions. The second archive supplies third-party dependencies, including the Temporal SDK, S3 driver and AWS SDK. Import the `.nupkg` files from both archives into an internal NuGet server, or collect them in one flat directory. Pointing NuGet at the archive's parent folder does not make its nested packages discoverable.
-1. Add your site's matching `QaaS.Configuration` package to the local source. Framework Executions 1.9.0-beta.1 requests version 1.0.3, and PackageMirror intentionally excludes it. Include any extra packages your worker and custom hooks use.
+1. Add your site's matching `QaaS.Configuration` package to the local source. Framework Executions 1.9.1 requests version 1.0.3, and PackageMirror intentionally excludes it. Include any extra packages your worker and custom hooks use.
 1. Put a `NuGet.airgap.config` alongside the test project. Point the source at your internal package folder or internal NuGet server. The example uses a folder containing the staged packages.
 
 ```xml
@@ -320,7 +320,7 @@ Copy the publish directory and the test YAML to the Runner host. From the direct
 In your .NET 10 test project, install the Runner package. It brings in the matching Framework dependency.
 
 ```sh
-dotnet add package QaaS.Runner --version 4.11.0-beta.1
+dotnet add package QaaS.Runner --version 4.11.1
 ```
 
 Add these two public hooks to your test project. The generator supplies two distinct inputs. The assertion checks for session failures, verifies that both replies arrived and matches each reply to its input by `IoMatchIndex`. It also checks that the sent and received records refer to the same activity execution.
@@ -449,7 +449,7 @@ static void AddEchoTransaction(SessionBuilder session)
 
 ### Match the worker's argument and result types
 
-Each selected QaaS body supplies **one positional argument**. An array body passes one array to the worker. A null body passes one null argument. To pass multiple values, define a single request object with named fields and register the worker to accept that type. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
+By default each selected QaaS body supplies **one positional argument**. An array stays one array and a null body stays one null argument. For a worker with two parameters, set `Temporal.ConfigurationDataSource` as shown below. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
 
 | Worker result                                 | Body available to the assertion                                                                         |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -460,6 +460,69 @@ Each selected QaaS body supplies **one positional argument**. An array body pass
 | Successful null or void result                | An output record with a null body. A failed call is reported as a session failure.                      |
 
 Each iteration starts a new execution for every selected input. With the example's two inputs, `Iterations: 2` produces four starts and four expected replies. Adjust the assertion's expected count accordingly. Match indices are unique within a Temporal transaction across its iterations. A new action or run has its own indices. Use the activity and run IDs to look up an individual execution in Temporal. Each pending activity occupies a Runner parallelism slot until the call returns, and Runner retains session data for assertions.
+
+### Send input and configuration as two arguments
+
+Use Runner 4.11.1 with Framework 1.9.1 or later. Check that your Runner schema lists `ConfigurationDataSource` under `Temporal`. Runner 4.11.0 with Framework 1.9.0 can ignore the field and send only one argument.
+
+For a worker registered as `Process(input, configuration)`, put the input source in `DataSourceNames` and set `Temporal.ConfigurationDataSource` to the exact name of the configuration source. Listing both sources in `DataSourceNames` alone starts a separate activity for each item.
+
+This example uses the [FromFileSystem generator](https://TheSmokeTeam.github.io/qaas-docs/generators/availableGenerators/FromFileSystem/overview/index.md) from `QaaS.Common.Generators`. Start with these two files in separate directories under your working directory.
+
+| File                      | Contents                  |
+| ------------------------- | ------------------------- |
+| `inputs/request.json`     | `{"id":123,"score":0.98}` |
+| `settings/component.json` | `{"threshold":0.95}`      |
+
+Use `Deserialize` on each **data source** to convert the file bytes into a JSON value before Temporal encodes the arguments.
+
+```yaml
+MetaData:
+  Team: example
+  System: scoring-worker
+
+DataSources:
+  - Name: requests
+    Generator: FromFileSystem
+    GeneratorConfiguration:
+      FileSystem:
+        Path: inputs
+    Deserialize:
+      Deserializer: Json
+  - Name: component-settings
+    Generator: FromFileSystem
+    GeneratorConfiguration:
+      FileSystem:
+        Path: settings
+    Deserialize:
+      Deserializer: Json
+
+Sessions:
+  - Name: score
+    Transactions:
+      - Name: invoke-process
+        DataSourceNames: [requests]
+        TimeoutMs: 60000
+        Temporal:
+          TargetHost: localhost:7233
+          Namespace: default
+          TaskQueue: qaas-native
+          ActivityName: Process
+          ConfigurationDataSource: component-settings
+          ScheduleToCloseTimeoutMs: 30000
+```
+
+A matching .NET worker can register this method in place of `Echo` in the example above.
+
+```csharp
+[Temporalio.Activities.Activity("Process")]
+public static bool Process(System.Text.Json.JsonElement input, System.Text.Json.JsonElement configuration) =>
+    input.GetProperty("score").GetDouble() >= configuration.GetProperty("threshold").GetDouble();
+```
+
+The example starts one activity and returns `true`. Add 99 more request files and one iteration starts 100 activities. Runner reads the shared configuration once per action and passes it second on every call, including parallel calls and repeated iterations. Assertions still see the original request as the session input.
+
+The configuration name must identify exactly one source yielding exactly one item. A missing or duplicate name, an empty source or multiple items fail before dispatch. Runner excludes the configuration source even when an input name or pattern selects it. Select at least one other source for the primary input. To call a one-parameter worker, omit `ConfigurationDataSource`.
 
 ### Configure S3 for large bodies
 
@@ -499,6 +562,8 @@ var client = await TemporalClient.ConnectAsync(new("localhost:7233")
 ```
 
 The driver checks an object with `HeadObject` before storing it. For a worker and Runner that each write and read large payloads, grant the equivalent of `GetObject` and `PutObject` on the objects, and `ListBucket` on the bucket. Without bucket listing permission, a missing key can appear as a 403 during the existence check. A consumer that only reads existing payloads needs object read access.
+
+For two-argument activities, the SDK evaluates each argument and the result separately. A small request can stay inline while a large configuration travels through S3. To verify both arguments, send a 3 MiB JSON request and a distinct 3 MiB configuration to a worker that returns a distinct large result. Check the decoded values and a successful PUT and GET for each of the three objects. Runner reuses the configuration value in memory. Each activity still sends both arguments.
 
 With this configuration, the SDK offloads each encoded payload **at or above 256 KiB**, counting metadata and any codec output. Payloads below that size stay inline. A 256 KiB JSON document and a 256 KiB encoded payload can measure differently. Runner resolves a large result before recording it, so the same assertion compares small and large values. To verify both directions in a test bucket, use a 3 MiB argument, return a distinct value of at least 3 MiB, compare the entire result and check the bucket access log for a successful PUT and GET for each object. Provision the bucket before running the test. Runner does not create it.
 
