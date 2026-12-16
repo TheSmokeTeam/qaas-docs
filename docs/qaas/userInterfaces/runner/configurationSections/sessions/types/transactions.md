@@ -231,7 +231,7 @@ Use a Temporal transaction to test **one registered activity per input**. For ex
 
 ### Prepare the service and worker {: #temporal-prerequisites}
 
-Runner 4.11.0-beta.1 and Framework 1.9.0-beta.1 include this transaction. The service must support standalone activities. An *activity* is a named function in a worker process. The worker polls a task queue in a namespace. Runner sends requests to the Temporal frontend, and the service dispatches them to that worker. Set `ActivityName` to the **registered name**, which can differ from the C# method name. Use the frontend's gRPC address in `TargetHost`; the web UI and the worker's own address serve different purposes.
+Runner 4.11.1 and Framework 1.9.1 include this transaction. The service must support standalone activities. An *activity* is a named function in a worker process. The worker polls a task queue in a namespace. Runner sends requests to the Temporal frontend, and the service dispatches them to that worker. Set `ActivityName` to the **registered name**, which can differ from the C# method name. Use the frontend's gRPC address in `TargetHost`; the web UI and the worker's own address serve different purposes.
 
 Confirm that the frontend permits starting standalone activities and reading their results in the selected namespace. Omitting `Tls` selects plaintext gRPC for a local development frontend. For an encrypted connection, set `Tls: true` inside `Temporal`. The worker configures its own connection to the frontend.
 
@@ -309,7 +309,7 @@ For the portable, framework-dependent deployment below, install the .NET 10 runt
 To **build from source** inside the air gap, stage the .NET 10 SDK and a local NuGet source first:
 
 1. Use `qaas-packages.zip` and `not-qaas-packages.zip` from the PackageMirror release containing your Runner and Framework versions. The second archive supplies third-party dependencies, including the Temporal SDK, S3 driver and AWS SDK. Import the `.nupkg` files from both archives into an internal NuGet server, or collect them in one flat directory. Pointing NuGet at the archive's parent folder does not make its nested packages discoverable.
-2. Add your site's matching `QaaS.Configuration` package to the local source. Framework Executions 1.9.0-beta.1 requests version 1.0.3, and PackageMirror intentionally excludes it. Include any extra packages your worker and custom hooks use.
+2. Add your site's matching `QaaS.Configuration` package to the local source. Framework Executions 1.9.1 requests version 1.0.3, and PackageMirror intentionally excludes it. Include any extra packages your worker and custom hooks use.
 3. Put a `NuGet.airgap.config` alongside the test project. Point the source at your internal package folder or internal NuGet server. The example uses a folder containing the staged packages.
 
 ```xml
@@ -336,7 +336,7 @@ Copy the publish directory and the test YAML to the Runner host. From the direct
 In your .NET 10 test project, install the Runner package. It brings in the matching Framework dependency.
 
 ```sh
-dotnet add package QaaS.Runner --version 4.11.0-beta.1
+dotnet add package QaaS.Runner --version 4.11.1
 ```
 
 Add these two public hooks to your test project. The generator supplies two distinct inputs. The assertion checks for session failures, verifies that both replies arrived and matches each reply to its input by `IoMatchIndex`. It also checks that the sent and received records refer to the same activity execution.
@@ -479,7 +479,7 @@ Each iteration starts a new execution for every selected input. With the example
 
 ### Send input and configuration as two arguments {: #temporal-configuration-source}
 
-Use matching Runner and Framework packages that support `ConfigurationDataSource`. Check that your Runner schema lists it under `Temporal`. Runner 4.11.0 with Framework 1.9.0 can ignore the field and send only one argument.
+Use Runner 4.11.1 with Framework 1.9.1 or later. Check that your Runner schema lists `ConfigurationDataSource` under `Temporal`. Runner 4.11.0 with Framework 1.9.0 can ignore the field and send only one argument.
 
 For a worker registered as `Process(input, configuration)`, put the input source in `DataSourceNames` and set `Temporal.ConfigurationDataSource` to the exact name of the configuration source. Listing both sources in `DataSourceNames` alone starts a separate activity for each item.
 
