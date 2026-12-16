@@ -467,7 +467,7 @@ static void AddEchoTransaction(SessionBuilder session)
 
 By default each selected QaaS body supplies **one positional argument**. An array body passes one array to the worker. A null body passes one null argument. Supply a data source, select exactly one protocol and omit `InputSerialize`, `OutputDeserialize` and `SendEmptyRequest`. Temporal handles conversion at the client boundary.
 
-For a worker that accepts `(input, configuration)`, add `ConfigurationDataSource: settings` under `Temporal`. Define exactly one source named `settings` that yields exactly one item and select a separate primary source. Runner reads the settings once during initialization and excludes them from primary inputs even if a pattern matches both sources. Every call sends the selected input first and the shared configuration second. A worker that accepts a single request object can keep its named fields and omit this setting.
+Runner 4.11.1 and Framework 1.9.1 support a worker that accepts `(input, configuration)`. Add `ConfigurationDataSource: settings` under `Temporal`. Define exactly one source named `settings` that yields exactly one item and select a separate primary source. Runner reads the settings once during initialization and excludes them from primary inputs even if a pattern matches both sources. Every call sends the selected input first and the shared configuration second. A worker that accepts a single request object can keep its named fields and omit this setting.
 
 | Worker result | Body available to the assertion |
 | --- | --- |
