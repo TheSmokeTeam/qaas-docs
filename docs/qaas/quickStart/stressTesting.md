@@ -2,6 +2,7 @@
 id: qaas.quickstart.stresstesting
 type: how-to
 status: stable
+since: 2.0.0
 last_verified: 2026-12-15
 applies_to: [runner]
 keywords: [qaas, stress testing, performance, throughput, latency, Kafka, RabbitMQ, HTTP, gRPC, Temporal, load, parallelism]
@@ -19,7 +20,7 @@ Use this guide to find the highest **sustained** rate at which your system deliv
 - [Compare 15 cases per action](stressTesting.md#compare-load) with a repeatable test plan.
 - [Tune each action and protocol](stressTesting.md#protocol-recipes) with YAML for your target.
 - [Locate the bottleneck](stressTesting.md#find-bottleneck) and [check a long run](stressTesting.md#sustained-run).
-- [Record a reproducible result](stressTesting.md#result-contract) for another person or an agent.
+- [Record a reproducible result](stressTesting.md#result-contract) for review and automated comparisons.
 
 ## Run a checked example {: #checked-example}
 
@@ -473,7 +474,7 @@ DOTNET_ThreadPool_ForceMinWorkerThreads=0x20 dotnet run -c Release --no-build --
 
 ## Record a reproducible result {: #result-contract}
 
-For a person or an agent, record one row per measured trial. Keep units in the field names. Use `null` for missing measurements. Never interpret an unavailable measurement as zero.
+Record one row per measured trial. Keep units in the field names. Use `null` for missing measurements. Never interpret an unavailable measurement as zero.
 
 ```text
 run_id,runner_version,framework_version,protocol,action,workers,payload_bytes,target_per_s,duration_s,offered,valid_unique,duplicates,missing,errors,p99_ms,backlog_start,backlog_end,peak_rss_bytes,verdict
