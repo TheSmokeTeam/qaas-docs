@@ -61,6 +61,29 @@ Prometheus: {}
     For example, if the interval is 1 minute, the start time is `13:59:56` and the end time
     is `14:00:02`, the timestamps of the data samples returned will be `[13:59:00, 14:00:00]`.
 
+## Collect a long window {: #collector-window}
+
+When [stress testing](../../../../../quickStart/stressTesting.md), limit the queried series and choose a resolution that fits the window and the scrape interval. Verify the number of series, timestamps and missing samples before deriving rates.
+
+If your installed schema exposes `Prometheus.AllowFractionalTimestamps`, set it to `true` to accept Unix timestamps with fractional seconds. Use decimal notation with at most seven fractional digits. The default requires whole seconds. Allowing fractional timestamps does not change the sampling interval.
+
+## Tune collectors by protocol {: #tuning-recipes}
+
+Merge the example into an existing `Sessions[].Collectors[]` item and keep the collection window fixed.
+
+### Prometheus range queries {: #tune-prometheus}
+
+```yaml
+EndTimeReachedCheckIntervalMs: 1000
+Prometheus:
+  Expression: 'sum(rate(http_requests_total{job="checkout"}[5m]))'
+  SampleIntervalMs: 60000
+```
+
+Replace the metric and selector with your own. Aggregate at the server only when per-instance detail is unnecessary. For an eight-hour window compare the default 30-second step with 60 seconds. Doubling the step roughly halves the returned points per series but can hide spikes. Size memory for every retained series and sample.
+
+The end-time check defaults to 1,000 ms and controls how often Runner checks whether the window has ended. Lowering it increases wakeups without increasing the sample resolution. Keep the Prometheus query timeout (default 120,000 ms) fixed while comparing query and transfer time.
+
 ## See also {: #see-also}
 
 - [Sessions](../overview.md)
