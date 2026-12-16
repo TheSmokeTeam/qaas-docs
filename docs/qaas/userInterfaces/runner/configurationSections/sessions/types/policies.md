@@ -18,6 +18,12 @@ Use them when the same [Publisher](publishers.md), [Consumer](consumers.md), [Tr
 
 In order to see all the available policies visit [QaaS.Framework.Policies](../../../../../../framework/projects/policies.md).
 
+## Fixed rate and catch-up {: #fixed-rate}
+
+Set `LoadBalance.Rate` to the number of policy calls per `TimeIntervalMs`. Start with one publisher. Runner applies this policy after each successful send, or once per chunk on a chunk publisher. Parallel workers can already have sends in progress.
+
+When supported by the installed Framework, a positive `MaxBurstSize` on `LoadBalance` keeps a fixed schedule and limits overdue calls that can proceed together. The current call counts toward the limit. Set it to 1 to drop missed slots. Omit it to retain the existing per-call timing. See the [fixed rate comparison](../../../../../quickStart/stressTesting.md#fixed-rate) for an example and the trade-offs after a pause.
+
 ## See also {: #see-also}
 
 - [Sessions](../overview.md)

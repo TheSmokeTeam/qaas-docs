@@ -34,6 +34,7 @@ nav:
           - Run a Test: qaas/quickStart/runTest.md
           - Hello-World HTTP: qaas/quickStart/helloWorldHttp.md
           - Action Selection Playbook: qaas/quickStart/actionSelectionPlaybook.md
+          - Stress Testing and Throughput: qaas/quickStart/stressTesting.md
           - Maintainable Tests: qaas/quickStart/makeTestMoreMaintainable.md
           - Debug Failures: qaas/quickStart/debugTestFailure.md
       - Configuration Reference:

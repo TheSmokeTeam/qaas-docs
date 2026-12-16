@@ -29,8 +29,9 @@ Changes the transaction stub used by a named mock action. The command updates Mo
 **Table Property Path** - `Sessions[].MockerCommands[].Command.ChangeActionStub`
 
 ```yaml
-Type: ChangeActionStub
-ChangeActionStub: {}
+ChangeActionStub:
+  ActionName: Checkout
+  StubName: FastResponse
 ```
 
 ## TriggerAction {: #triggeraction}
@@ -40,8 +41,9 @@ Triggers a named mock action on the Mocker side. The command asks the selected M
 **Table Property Path** - `Sessions[].MockerCommands[].Command.TriggerAction`
 
 ```yaml
-Type: TriggerAction
-TriggerAction: {}
+TriggerAction:
+  ActionName: SendUpdate
+  TimeoutMs: 5000
 ```
 
 ## Consume {: #consume}
@@ -51,7 +53,8 @@ Consumes data captured by the Mocker. After the Redis command succeeds, the Runn
 **Table Property Path** - `Sessions[].MockerCommands[].Command.Consume`
 
 ```yaml
-Consume: {}
+Consume:
+  TimeoutMs: 5000
 ```
 
 ???- info "Data Structure"
@@ -67,6 +70,33 @@ Consume: {}
         ```yaml
         Body: <byte[]>
         ```
+
+## Tune discovery and replay {: #discovery-and-replay}
+
+Measure instance discovery and data transfer separately during a [stress test](../../../../../quickStart/stressTesting.md). Use these options only when your Runner schema includes them.
+
+- Set `DiscoveryDurationMs` alongside `Command` to bound the wait for instance announcements on each attempt. It defaults to `RequestDurationMs`. Shortening discovery can miss slower instances even when the command timeout is long. Verify the full expected set of instances.
+- `Consume.PopBatchSize` defaults to 1. On Redis 6.2 or later, try 16 or 32 for many small entries. The entire batch leaves Redis before filtering and deserialization. An error can leave later entries in that batch unavailable for replay. Keep 1 when you need single-entry removal or large payloads would exceed your memory budget.
+- For sparse traffic, try `Consume.PollIntervalMs: 1`. The default of 0 polls continuously. A positive value pauses only when Redis returns no items. It reduces idle traffic at the cost of extra pickup latency. Keep it well below `Consume.TimeoutMs` and verify the last capture after a quiet period. Scheduling delays can cause the reader to miss an item close to the idle deadline.
+
+### Redis control and capture {: #tune-redis}
+
+Merge this into a `Sessions[].MockerCommands[]` item with a working `Redis` connection and `ServerName`. Use exactly one command. For a controlled comparison, keep `RequestDurationMs` at 3,000 ms and `RequestRetries` at 3 (the defaults). The latter is the maximum number of attempts **in each phase**, discovery and command delivery. Shorten the discovery window only after measuring the slowest instance under load.
+
+```yaml
+DiscoveryDurationMs: 1000
+RequestDurationMs: 3000
+RequestRetries: 3
+Command:
+  Consume:
+    TimeoutMs: 5000
+    PopBatchSize: 16
+    PollIntervalMs: 1
+```
+
+- For [Consume](mockerCommands.md#consume), compare one pop with 16 at the default poll interval, then test a 1 ms idle pause separately. Check counts on every instance and direction. Batch removal is destructive. Keep capture queues separate from other runs.
+- For [ChangeActionStub](mockerCommands.md#changeactionstub), replace the mapping under `Command` with the named stub example. Switch once per phase and check acknowledgements from every intended instance before measuring traffic. Concurrent changes can race. A missing reply can leave an instance already switched.
+- For [TriggerAction](mockerCommands.md#triggeraction), use the named action example under `Command`. The socket action's `TimeoutMs` controls its active window. The default of zero gives no sustained window. A new trigger can restart the timer. Check unique events at the receiver before repeating a trigger.
 
 ## See also {: #see-also}
 
