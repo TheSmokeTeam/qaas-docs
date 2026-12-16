@@ -224,7 +224,7 @@ The publisher asks for all in-sync replica acknowledgements and checks delivery 
 
 Use an isolated RabbitMQ broker. Before starting Runner, declare an empty queue named `qaas-stress-001` in virtual host `/`. Use a non-durable, non-exclusive queue with auto-delete off. Grant the test identity permission to declare, read and write it. Set `RABBIT_USER` and `RABBIT_PASSWORD` in the Runner process environment. Use a fresh queue name on both sides each run.
 
-Verify the queue exists in the intended virtual host and has no messages or other consumers. RabbitMQ binds it to the [default exchange](https://www.rabbitmq.com/docs/exchanges) when it is declared. Under load, the publisher can start before the consumer finishes declaring the queue. A stage delay cannot guarantee readiness. If a publish returns `312 NO_ROUTE`, check the host, virtual host and exact queue name before retrying. Reconcile any IDs already delivered.
+Verify the queue exists in the intended virtual host and has no messages or other consumers. RabbitMQ binds it to the default exchange when it is declared. Under load, the publisher can start before the consumer finishes declaring the queue. A stage delay cannot guarantee readiness. If a publish returns `312 NO_ROUTE`, check the host, virtual host and exact queue name before retrying. Reconcile any IDs already delivered.
 
 Keep the rest of the file unchanged. Replace `KafkaTopic` and its children under `Receive` with this block, indented at the same level as `TimeoutMs`.
 
@@ -457,7 +457,7 @@ For automation, store the exact changed YAML paths with the [result record](stre
 
 For protocol-specific limits see [publishers](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#throughput-and-compatibility), [consumers](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#throughput-and-compatibility) and [transactions](../userInterfaces/runner/configurationSections/sessions/types/transactions.md).
 
-For a targeted [.NET thread pool](https://learn.microsoft.com/en-us/dotnet/core/runtime-config/threading) experiment, first confirm that pending work grows while CPU remains available. On .NET 10 with the portable thread pool, compare the ordinary `run` command against this Bash command on a fresh workload. `0x20` means 32 minimum worker threads. It does not set the number of workers on a QaaS action. The environment setting applies only to this invocation.
+For a targeted .NET thread pool experiment, first confirm that pending work grows while CPU remains available. On .NET 10 with the portable thread pool, compare the ordinary `run` command against this Bash command on a fresh workload. `0x20` means 32 minimum worker threads. It does not set the number of workers on a QaaS action. The environment setting applies only to this invocation.
 
 ```bash
 DOTNET_ThreadPool_ForceMinWorkerThreads=0x20 dotnet run -c Release --no-build -- run test.qaas.yaml -l Warning
