@@ -103,6 +103,7 @@ Transactions:
       ScheduleToCloseTimeoutMs: 1
       TargetHost: 'value'
       TaskQueue: 'value'
+      ConfigurationDataSource: 'value'
       Tls: False
       S3:
         AccessKey: 'value'
