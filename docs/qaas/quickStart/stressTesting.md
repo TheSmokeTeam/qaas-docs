@@ -3,7 +3,7 @@ id: qaas.quickstart.stresstesting
 type: how-to
 status: stable
 since: 2.0.0
-last_verified: 2026-12-15
+last_verified: 2026-12-17
 applies_to: [runner]
 keywords: [qaas, stress testing, performance, throughput, latency, Kafka, RabbitMQ, HTTP, gRPC, Temporal, load, parallelism]
 summary: "Build a checked broker workload, measure delivered throughput and tune QaaS Runner for sustained load."
@@ -18,7 +18,7 @@ Use this guide to find the highest **sustained** rate at which your system deliv
 - [Test HTTP request concurrency](stressTesting.md#http-example) against an echo endpoint.
 - [Measure the load](stressTesting.md#measure-load), then [increase it](stressTesting.md#increase-load).
 - [Compare 15 cases per action](stressTesting.md#compare-load) with a repeatable test plan.
-- [Tune each action and protocol](stressTesting.md#protocol-recipes) with YAML for your target.
+- [Tune each action and protocol](stressTesting.md#protocol-recipes) with YAML for your target. For CPU-bound runs, [compare .NET garbage collectors](stressTesting.md#server-gc).
 - [Locate the bottleneck](stressTesting.md#find-bottleneck) and [check a long run](stressTesting.md#sustained-run).
 - [Record a reproducible result](stressTesting.md#result-contract) for review and automated comparisons.
 
@@ -336,11 +336,35 @@ If several actions need the same finite set of expensive test records, select on
 
 Use `Lazy: true` for a stream or when each action must invoke the generator separately. This does not make a generator thread-safe. For disjoint traffic, give each publisher a separate source with a distinct ID range. Verify the union of the ranges at the receiver.
 
+### Compare .NET garbage collectors {: #server-gc}
+
+If Runner uses most of a dedicated load generator's CPU and allocates heavily, compare workstation GC with server GC. Start with the unchanged project. Then run each command separately on .NET 10 using the [checked example](stressTesting.md#verify-run). Prepare fresh destinations and rebuild the copied YAML before **each** run. Keep the same inputs, CPU and memory limits, logging, delivery requirements and assertions.
+
+```bash
+dotnet run -c Release --no-build -e DOTNET_gcServer=0 -- run test.qaas.yaml -l Warning
+```
+
+```bash
+dotnet run -c Release --no-build -e DOTNET_gcServer=1 -- run test.qaas.yaml -l Warning
+```
+
+The [dotnet run option](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run#options) before `--` applies to that process. These are runtime settings, outside Runner YAML. Check `System.Runtime.GCSettings.IsServerGC` in the running application. A host limited to one logical processor uses workstation GC. Omit `-e` to return to the project's normal configuration.
+
+Alternate the order over several sustained runs. [Server GC](https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/workstation-server-gc) can increase throughput on a multicore machine but compete with co-located services for CPU and memory. Compare CPU per valid completion, working set, pauses, p99 latency and queue-full warnings. Reject a faster median if the slow runs violate your limits.
+
 ### Compare broker settings {: #compare-settings}
 
 Check the schema for the exact packages in the test project. The optional fields below may be absent from the version in the starter project. Skip an experiment if any of its fields are unavailable. Run both sides with identical versions, independent fresh destinations and the full `CheckDelivery` assertion.
 
-**Kafka.** To isolate producer polling, add `ManualPollIntervalMessages: 32` under `Send` → `KafkaTopic` and compare with the default of zero. Keep `ReportDeliveryErrors: true`. Measure flush time and test delayed delivery failures during quiet periods. Positive intervals defer callback processing until another poll or flush.
+#### Kafka {: #kafka-bottlenecks}
+
+The checked example already enables batched receipt commits. For a default comparison, remove both `CommitMode` and `CommitBatchSize` from `Receive.KafkaTopic`. Use a small count first. Each default read waits for its offset commit. Keep the original fields when checking an existing workload for regressions.
+
+1. **Isolate the publisher.** Measure a short run and a sustained run with the same acknowledgements, idempotence and key distribution. Record time to first delivery, sustained deliveries per second and final flush time separately. A new client can spend much of a short test discovering brokers and acquiring a producer ID. Keep a continuous stream in one publisher when that matches the workload.
+2. **Isolate the consumer.** Fill a fresh topic first, then read it with a fresh group. Record time to first receipt and the rate after that receipt. If the topic has a backlog, measure commit latency before reducing the fetch wait. Compare [per-message and batched receipts](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#kafka-batched-receipt-commits) only if replay is acceptable.
+3. **Recheck the complete session.** Restore both actions. Check lag, committed offsets per partition, saved histories and unique delivered IDs after draining. When comparing with a direct client, match the acknowledgement policy, partitioning, commit frequency, retries and flush boundary. Record whether the client also retains history.
+
+To isolate producer polling, add `ManualPollIntervalMessages: 32` under `Send` → `KafkaTopic` and compare with the default of zero. Keep `ReportDeliveryErrors: true`. Measure flush time and test delayed delivery failures during quiet periods. Positive intervals defer callback processing until another poll or flush.
 
 To test a single fixed partition, use a dedicated topic and set `Partition: 0` under `Send` → `KafkaTopic` in both runs. In the second run add `AssignedPartition: 0` under `Receive` → `KafkaTopic`. Keep the group ID unique per run. Check that the assigned reader owns that partition exclusively and other partitions receive no messages. Assignment bypasses group balancing. See [consumer options](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#consumer-receipts).
 
@@ -348,7 +372,9 @@ For a long session, check the broker logs for a group coordinator move if commit
 
 If the client reports `Local_TimedOutQueue`, the commit expired before the client could send it. Check local CPU, memory, disk and broker availability before raising the load. A fixed partition reader in `Batched` mode can retry this error up to twice. A timeout after transmission has an uncertain result. Check committed offsets and compare received IDs before replaying traffic.
 
-**RabbitMQ.** Test a single channel first. If Runner and Framework support confirmed RabbitMQ chunks, keep `PublisherConfirms: true` and omit `Parallel`. Add this block to `Send` alongside `DataSourceNames`.
+#### RabbitMQ {: #rabbit-bottlenecks}
+
+Test a single channel first. If Runner and Framework support confirmed RabbitMQ chunks, keep `PublisherConfirms: true` and omit `Parallel`. Add this block to `Send` alongside `DataSourceNames`.
 
 ```yaml
 Chunk:
@@ -429,17 +455,40 @@ See [parallel transactions](../userInterfaces/runner/configurationSections/sessi
 
 Keep one copy of your working YAML as a baseline. The following recipes show what to change in **one existing action**. Merge fields into the matching mapping. Keep credentials, input, timeouts, stages and delivery requirements fixed. Check the installed schema before using an optional field. Change one setting per trial and keep it only if the receiver confirms the same work within your latency and memory limits.
 
-| Action | Protocol recipes | What to verify |
-| --- | --- | --- |
-| Publishers | [Kafka](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-kafkatopic), [RabbitMQ](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-rabbitmq), [Redis](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-redis) | Delivery errors, confirmations, ordering and replay |
-| Publishers | [PostgreSQL](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-postgresqltable), [SQL Server](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-mssqltable), [Oracle](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-oraclesqltable), [MongoDB](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-mongodbcollection), [Elasticsearch](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-elasticindex) | Rows or documents per chunk and partial writes |
-| Publishers | [S3](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-s3bucket), [SFTP](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-sftp), [Socket](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-socket) | Keys, paths, checksums and framing |
-| Consumers | [Kafka](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#kafka-batched-receipt-commits), [RabbitMQ](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#rabbitmq-bounded-subscription), [IBM MQ](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-ibmmqqueue), [Socket](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-socket) | Offsets, queue depth, missing IDs and idle gaps |
-| Consumers | [PostgreSQL](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#projected-and-streaming-sql-reads), [SQL Server](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-mssqltable), [Oracle](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-oraclesqltable), [Trino](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-trinosqltable), [Elasticsearch](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-elasticindices), [S3](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-s3bucket) | Selection, first response, end of enumeration and peak memory |
-| Transactions | [HTTP](../userInterfaces/runner/configurationSections/sessions/types/transactions.md#tune-http), [gRPC](../userInterfaces/runner/configurationSections/sessions/types/transactions.md#tune-grpc), [Temporal](../userInterfaces/runner/configurationSections/sessions/types/transactions.md#tune-temporal) | Concurrent calls, deadlines, retries and completed IDs |
-| Collectors | [Prometheus](../userInterfaces/runner/configurationSections/sessions/types/collectors.md#tune-prometheus) | Query cost, sample spacing and gaps |
-| Mocker commands | [Redis](../userInterfaces/runner/configurationSections/sessions/types/mockerCommands.md#tune-redis), [ChangeActionStub](../userInterfaces/runner/configurationSections/sessions/types/mockerCommands.md#changeactionstub), [TriggerAction](../userInterfaces/runner/configurationSections/sessions/types/mockerCommands.md#triggeraction), [Consume](../userInterfaces/runner/configurationSections/sessions/types/mockerCommands.md#consume) | Discovery, acknowledgements, timing and destructive reads |
-| Probes | [Hook concurrency](../userInterfaces/runner/configurationSections/sessions/types/probes.md#concurrency) | Readiness, hook-specific limits and shared resources |
+Run `dotnet run -c Release --no-build -- template test.qaas.yaml -l Information` after rebuilding. Check the effective values and look for unknown-property warnings. Runner and Framework must both support the combination. For example, a version that rejects `Chunk` on `RabbitMq` needs the single-send recipe. If the template omits an option you requested, stop the comparison until you resolve the version mismatch.
+
+| Action | Protocol or command and YAML | First experiment | Downside to check |
+| --- | --- | --- | --- |
+| Publishers | [Kafka](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-kafkatopic) | Time flush with one sequential producer. Tune `LingerMs` before `BatchSize`. | More buffering adds latency. Enqueue success can precede delivery failure. |
+| Publishers | [RabbitMQ](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-rabbitmq) | Keep confirms on. Compare single sends with chunks of 32 and 128. | A failed chunk can be partly delivered. More channels can reorder messages. |
+| Publishers | [Redis](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-redis) | Group independent pushes to one list with `CombineSameKeyWrites`. | Notifications and failure boundaries change. Retrying can duplicate pushes. |
+| Publishers | [PostgreSQL](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-postgresqltable) | Try COPY chunks of 32 then 128 rows for compatible types. | A bad row can fail a whole batch. Explicit column types select row inserts. |
+| Publishers | [SQL Server](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-mssqltable) | Compare bulk copies of 32 and 128 rows on a regular table. | Larger in-memory tables cost RAM. Verify constraints and partial writes. |
+| Publishers | [Oracle](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-oraclesqltable) | Compare 16 and 64 rows per bulk copy. Reduce the chunk for large LOBs. | Type support and buffer limits can require typed inserts. |
+| Publishers | [MongoDB](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-mongodbcollection) | Try 16 then 64 documents. Use unordered writes only for independent documents. | Later documents may be written after an earlier error. |
+| Publishers | [Elasticsearch](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-elasticindex) | Compare 32 and 128 documents per bulk call at a fixed byte cap. | Individual writes may fail. Check rejections and refresh lag. |
+| Publishers | [S3](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-s3bucket) | Compare one, two and four parallel uploads with unique keys. | Memory grows with active bodies. Reused keys can overwrite data. |
+| Publishers | [SFTP](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-sftp) | Try a 64 KiB upload buffer, then separate publishers for independent paths. | Each connection costs memory. Concurrent writers can overwrite files. |
+| Publishers | [Socket](../userInterfaces/runner/configurationSections/sessions/types/publishers.md#tune-socket) | For TCP compare 64 and 256 KiB buffers. For UDP keep one message per datagram. | Check framing at the peer. UDP can lose or reorder packets. |
+| Consumers | [Kafka](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#kafka-batched-receipt-commits) | Measure per-message commit time. If replay is safe, compare batches of 100 and 1,000. | Crashes can replay uncommitted receipts. Commits can precede processing. |
+| Consumers | [RabbitMQ](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#rabbitmq-bounded-subscription) | Try subscription mode, then sweep prefetch from 8 to 32 to 128. | Prefetch counts messages, regardless of size. Batched acknowledgements increase redelivery risk. |
+| Consumers | [IBM MQ](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-ibmmqqueue) | Compare one and two readers where shared input is allowed. | Readers compete for messages. Assertion failures cannot undo a read. |
+| Consumers | [Socket](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-socket) | Size the receive buffer for the transfer and verify reconstructed payloads. | TCP reads can split or combine messages. Check UDP loss separately. |
+| Consumers | [PostgreSQL](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#projected-and-streaming-sql-reads) | Project required columns first. Try `StreamResults` on large results. | Streaming holds the connection while reading and can expose partial output. |
+| Consumers | [SQL Server](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-mssqltable) | Reduce selected columns, then try streaming and disjoint query ranges. | Slow readers can occupy connections. Overlapping ranges duplicate rows. |
+| Consumers | [Oracle](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-oraclesqltable) | Exclude unused LOBs and stream large results. | Preserve identifier case and required fields. A late error can follow valid rows. |
+| Consumers | [Trino](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-trinosqltable) | Project at the source. Compare 50 and 8 MiB read buffers. | Smaller buffers can slow reads. Check scanned bytes and deadlines. |
+| Consumers | [Elasticsearch](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-elasticindices) | Compare `ReadBatchSize` of 500, 1,000 and 2,000 hits. | Large pages need more memory and can delay the next scroll. |
+| Consumers | [S3](../userInterfaces/runner/configurationSections/sessions/types/consumers.md#tune-s3bucket) | Scope the prefix, enable streaming and compare one, two and four downloads. | The slowest object delays each window. Listing and sorting still use memory. |
+| Transactions | [HTTP](../userInterfaces/runner/configurationSections/sessions/types/transactions.md#tune-http) | Compare two, four and eight workers, then try `AsyncRequests` at fixed concurrency. | Rate limits and retries can inflate attempts or repeat writes. |
+| Transactions | [gRPC](../userInterfaces/runner/configurationSections/sessions/types/transactions.md#tune-grpc) | Compare async unary calls and streamed input separately. | HTTP/2 queueing can consume the deadline. Count missing replies. |
+| Transactions | [Temporal](../userInterfaces/runner/configurationSections/sessions/types/transactions.md#tune-temporal) | Start with two workers. Add concurrency only while activity slots remain. | A local timeout can leave an activity running. Check IDs before retrying. |
+| Collectors | [Prometheus](../userInterfaces/runner/configurationSections/sessions/types/collectors.md#tune-prometheus) | Compare 30 and 60 second sample intervals for the same time range. | Coarser sampling can hide spikes. Aggregation can hide a slow instance. |
+| Mocker commands | [Redis](../userInterfaces/runner/configurationSections/sessions/types/mockerCommands.md#tune-redis) | Measure discovery time across all instances before shortening the window. | A slow instance can miss the command. |
+| Mocker commands | [ChangeActionStub](../userInterfaces/runner/configurationSections/sessions/types/mockerCommands.md#changeactionstub) | Switch once per phase and wait for every intended acknowledgement. | A missing reply can hide a successful change. Concurrent switches can race. |
+| Mocker commands | [TriggerAction](../userInterfaces/runner/configurationSections/sessions/types/mockerCommands.md#triggeraction) | Set a finite active window and count unique events before retriggering. | Triggering again can restart the timer. |
+| Mocker commands | [Consume](../userInterfaces/runner/configurationSections/sessions/types/mockerCommands.md#consume) | On Redis 6.2+ compare one pop with 16, then tune idle polling. | Batch removal is destructive. An error may strand later entries. |
+| Probes | [Hook concurrency](../userInterfaces/runner/configurationSections/sessions/types/probes.md#concurrency) | Overlap independent probes in one stage. Use only concurrency options exposed by the hook. | Shared resources can race. Verify readiness before starting traffic. |
 
 For automation, store the exact changed YAML paths with the [result record](stressTesting.md#result-contract). Reject a faster result if it drops data, changes the measured rate unit, silently narrows the query or leaves a failed action. A run ending on a read timeout can still have missing messages. Verify the final IDs even when the process exits successfully.
 
