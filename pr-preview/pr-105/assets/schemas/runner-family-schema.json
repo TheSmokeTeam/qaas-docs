@@ -6827,6 +6827,14 @@
                       "type": "string",
                       "description": "Registered activity name."
                     },
+                    "ConfigurationDataSource": {
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "description": "Name of a source yielding one configuration item. Each activity receives (input, configuration).",
+                      "pattern": "^[\\s\\S]*\\S[\\s\\S]*$"
+                    },
                     "ScheduleToCloseTimeoutMs": {
                       "type": [
                         "integer",

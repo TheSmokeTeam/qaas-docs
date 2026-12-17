@@ -389,6 +389,19 @@ Keep one producer busy before adding workers. Compare a 5 ms batching delay and 
 
 For ordered retries within a partition, test `Acks: All` with `EnableIdempotence: true` and `MaxInFlight: 5` together. Omission uses the client configuration. Keep a stable partition key, send sequentially and check sequence numbers per partition. Idempotence does not deduplicate independent runs. See [batching and flush](https://TheSmokeTeam.github.io/qaas-docs/qaas/userInterfaces/runner/configurationSections/sessions/types/publishers/#kafka-delivery-and-batching-example) and [manual polling](https://TheSmokeTeam.github.io/qaas-docs/qaas/userInterfaces/runner/configurationSections/sessions/types/publishers/#sender-options).
 
+#### Handle a full Kafka producer queue
+
+If you see `Local_QueueFull`, check whether the broker can drain the backlog. Runner defaults to `QueueBufferingMaxMessages: 100000` and `QueueBufferingMaxKbytes: 1048576` per producer. Both limits apply. If a short burst hits the message limit and there is spare memory, try this change under the same publisher.
+
+```yaml
+KafkaTopic:
+  QueueBufferingMaxMessages: 300000
+```
+
+Compare queue-full warnings, working set, final flush time and confirmed deliveries at the receiver. A larger queue can absorb bursts but costs memory and can delay shutdown. It cannot fix a sustained deficit at the broker. Revert if the queue never filled or lag continues to grow.
+
+Keep `MessageSendMaxRetries: 10` and `MessageSendRetriesIntervalMs: 1000` at their defaults during this comparison. Despite its name, the first field counts **total attempts** to enqueue a record. The second sets the pause between attempts in milliseconds. Shorter pauses can exhaust the attempts before space becomes available. These settings do not retry an asynchronous delivery failure. See [how to isolate publisher and consumer costs](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#kafka-bottlenecks).
+
 ### RabbitMQ with publisher confirms
 
 ```yaml
