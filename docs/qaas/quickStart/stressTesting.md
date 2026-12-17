@@ -348,9 +348,9 @@ dotnet run -c Release --no-build -e DOTNET_gcServer=0 -- run test.qaas.yaml -l W
 dotnet run -c Release --no-build -e DOTNET_gcServer=1 -- run test.qaas.yaml -l Warning
 ```
 
-The [dotnet run option](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run#options) before `--` applies to that process. These are runtime settings, outside Runner YAML. Check `System.Runtime.GCSettings.IsServerGC` in the running application. A host limited to one logical processor uses workstation GC. Omit `-e` to return to the project's normal configuration.
+The `-e` option before `--` applies to that process. These are runtime settings, outside Runner YAML. Check `System.Runtime.GCSettings.IsServerGC` in the running application. A host limited to one logical processor uses workstation GC. Omit `-e` to return to the project's normal configuration.
 
-Alternate the order over several sustained runs. [Server GC](https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/workstation-server-gc) can increase throughput on a multicore machine but compete with co-located services for CPU and memory. Compare CPU per valid completion, working set, pauses, p99 latency and queue-full warnings. Reject a faster median if the slow runs violate your limits.
+Alternate the order over several sustained runs. Server GC can increase throughput on a multicore machine but compete with co-located services for CPU and memory. Compare CPU per valid completion, working set, pauses, p99 latency and queue-full warnings. Reject a faster median if the slow runs violate your limits.
 
 ### Compare broker settings {: #compare-settings}
 
