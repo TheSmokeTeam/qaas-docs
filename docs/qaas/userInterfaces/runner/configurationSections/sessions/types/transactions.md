@@ -24,7 +24,7 @@ Use this page for behavior and YAML shape. The same action can be built in C# wi
 
 Transactions support `Parallel.Parallelism` in YAML and `.WithParallelism(n)` in code. Omit `Parallel` for sequential execution. A positive value bounds concurrent request/response operations within one transaction action; each worker uses the same transactor instance. Separate transaction actions have separate limits and clients. Input order, start order and completion order can differ. HTTP and gRPC match indexes identify pairs within one source pass and restart on each iteration; for looping or multi-iteration workloads, use an application correlation ID to identify requests across passes. Do not pair retained input and output by list position when responses can be absent.
 
-Parallel transactions materialize the selected input for each pass before executing requests. Use finite data-source sequences; an infinite generator cannot finish that preparation. `Iterations` counts passes through the selected input, `Loop: true` repeats passes until a policy stops, and `SleepTimeMs` pauses between passes. `SendEmptyRequest: true` supplies one bodyless GET per pass, so raising the worker count does not multiply those requests. For concurrent GET load, use a finite multi-item source or multiple independently named empty-request actions.
+By default, parallel transactions materialize the selected input for each pass before executing requests. See [streaming and asynchronous requests](transactions.md#tune-parallel-requests) for alternatives. Use finite data-source sequences; an infinite generator cannot finish that preparation. `Iterations` counts passes through the selected input, `Loop: true` repeats passes until a policy stops, and `SleepTimeMs` pauses after each completed pass, including the final one. `SendEmptyRequest: true` supplies one bodyless GET per pass, so raising the worker count does not multiply those requests. For concurrent GET load, use a finite multi-item source or multiple independently named empty-request actions.
 
 This session fragment posts a reusable, nonempty `Requests` source containing byte-array request bodies. It permits up to eight request/response operations, targets 100 requests/s across the action, and stops through a 60-second policy:
 
@@ -604,6 +604,54 @@ A Warning identifies a local timeout or shutdown and the wait it interrupted. An
 | Remote application failure | Check the worker's execution history for the recorded IDs. Runner observes the terminal outcome after Temporal applies the activity's remote retry policy. |
 | Service RPC error | Check the reported phase and RPC status, the service address, namespace and the access requirements of your deployment. |
 | S3 failure or decode failure | Check which side wrote the argument or result, the endpoint, signing region, permissions and object lifetime. For decode errors, compare the worker's payload encoding with the client's converter. |
+
+## Tune parallel requests {: #tune-parallel-requests}
+
+For a [stress test](../../../../../quickStart/stressTesting.md), set `Parallel.Parallelism` to cap concurrent requests. Start with a small limit and track outstanding calls, timeouts and response latency. By default, parallel transactions prepare the entire input iteration before sending.
+
+When the installed Runner schema exposes these fields, configure them on the transaction alongside `Parallel`.
+
+- `AsyncRequests: true` awaits transport I/O for HTTP, unary gRPC and Temporal transactions. It defaults to `false`. Keep `Parallel.Parallelism` fixed to compare the two paths. Omitting `Parallel` keeps the requests sequential. A custom transactor must expose a public instance `TransactAsync(Data<object>)` returning `Task<Tuple<DetailedData<object>, DetailedData<object>?>>`. A gRPC client must expose the unary `RpcNameAsync(request, CallOptions)` overload. A missing method fails the action. See the [HTTP example](../../../../../quickStart/stressTesting.md#http-example).
+- `StreamInputs: true` (off by default) feeds requests to workers as data is generated. Use a lazy data source to avoid buffering in the generator. A later generator or serialization error can occur after earlier requests reached the service. Leave it off when preparation must succeed for the entire iteration before the first call.
+- `CaptureLimit` bounds the number of completed requests and their available responses retained for live readers, storage and assertions across the action. Omit it to keep all. Zero retains none. Requests, deserialization and policies still run. A timeout may leave a retained input without a response. Correlate by ID when checking parallel work.
+
+Keep request deadlines and retry settings unchanged during a comparison. A final HTTP transport timeout or gRPC deadline can leave an input without a response. An HTTP error status is still a response. A Temporal local timeout fails the action and an accepted activity may still complete remotely. Check its activity and run IDs before considering a retry.
+
+## Tune transactions by protocol {: #tuning-recipes}
+
+Merge one example into an existing `Sessions[].Transactions[]` item. Keep the same `TimeoutMs`, payloads and destination. Start with the default sequential path, then compare two, four and eight workers. At each step compare synchronous and [asynchronous requests](transactions.md#tune-parallel-requests) at the same worker count. Count requests at the service, including attempts that no longer have a waiting client.
+
+### HTTP requests {: #tune-http}
+
+```yaml
+Parallel: {Parallelism: 4}
+AsyncRequests: true
+Http:
+  Retries: 1
+```
+
+Use multiple inputs so all workers have work. `Retries` counts total attempts and defaults to one. A higher value can repeat a request after a transport failure or timeout, with `MessageSendRetriesIntervalMs` (default 1,000 ms) between attempts. Use idempotency keys for replayable writes. Measure status codes, unique successes and missing responses separately. Check server connection and rate limits before adding workers.
+
+### Unary gRPC calls {: #tune-grpc}
+
+```yaml
+Parallel: {Parallelism: 4}
+AsyncRequests: true
+StreamInputs: true
+```
+
+Keep the existing `Grpc` mapping, including the generated service and method. Test `AsyncRequests` first with the unary async overload. Try streaming input separately for a lazy generator. This still sends one unary RPC per item. Measure concurrent calls and queueing on the HTTP/2 connection. A missed deadline can leave an input without a reply. Other RPC errors can fail the action.
+
+### Temporal standalone activities {: #tune-temporal}
+
+```yaml
+Parallel: {Parallelism: 2}
+AsyncRequests: true
+```
+
+Use `AsyncRequests: true` only with a Framework.Protocols package that exposes a public `TransactAsync` on `TemporalProtocol`. Framework 1.9.1 supports shared configuration but requires synchronous calls, so omit `AsyncRequests` with that version.
+
+Keep the required `Temporal.ScheduleToCloseTimeoutMs` and transaction `TimeoutMs` unchanged. Increase parallelism only while workers have free slots. Check task queue delay, execution attempts and completed activity IDs. Runner applies a fresh local timeout to result retrieval after acceptance. A failed local wait can leave work running remotely. Inspect its state before replay. Include serialization and [S3 transfers](transactions.md#temporal-storage) for both the input and any shared configuration on every call.
 
 ## See also {: #see-also}
 

@@ -38,6 +38,7 @@ allure serve
 
 ## See also {: #see-also}
 
+- [Stress testing and throughput](stressTesting.md)
 - [Write a test in YAML](writeTestYaml.md)
 - [Write a test in code](writeTestCode.md)
 - [`run` command](../userInterfaces/runner/commands/run.md)
