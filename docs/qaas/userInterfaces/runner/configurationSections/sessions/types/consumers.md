@@ -258,7 +258,7 @@ The fetch defaults are 1 byte and a maximum wait of 2,000 ms. Requiring 16 KiB c
 
 When a topic has queued records and each read still waits, compare the average time per receipt with the client's offset commit latency. Keep `CommitMode: PerMessage` or omit it. Leave `EnableAutoCommit` at its current value. Reducing `FetchWaitMaxMs` cannot remove the synchronous commit.
 
-On an **isolated Apache Kafka 4.1 test cluster** that you administer, compare the default 5 ms [group coordinator write delay](https://kafka.apache.org/41/configuration/broker-configs/#group.coordinator.append.linger.ms) with this setting in the Kafka broker configuration. Keep the QaaS YAML unchanged apart from fresh topic and group names.
+On an **isolated Apache Kafka 4.1 test cluster** that you administer, compare the default 5 ms group coordinator write delay with this setting in the Kafka broker configuration. Keep the QaaS YAML unchanged apart from fresh topic and group names.
 
 ```properties
 group.coordinator.append.linger.ms=0
