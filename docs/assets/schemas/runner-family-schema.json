@@ -2297,6 +2297,18 @@
                   "type": "string",
                   "description": "The name of the consumer"
                 },
+                "CaptureLimit": {
+                  "type": [
+                    "integer",
+                    "null",
+                    "string"
+                  ],
+                  "description": "Keep up to this many completed messages across the entire action. Omit to keep all records. Zero keeps none. I/O, deserialization and policies still run.",
+                  "format": "int32",
+                  "maximum": 2147483647.0,
+                  "minimum": 0.0,
+                  "pattern": "\\$\\{.*\\}"
+                },
                 "TimeoutMs": {
                   "type": [
                     "integer",
@@ -2440,6 +2452,18 @@
                             "format": "uint64",
                             "default": 1000,
                             "maximum": 18446744073709600000.0,
+                            "minimum": 1.0,
+                            "pattern": "\\$\\{.*\\}"
+                          },
+                          "MaxBurstSize": {
+                            "type": [
+                              "integer",
+                              "null",
+                              "string"
+                            ],
+                            "description": "Opt into fixed pacing with a bounded burst. This is the maximum number of overdue policy calls, including the current call, that may proceed together. Omit to keep the existing per-call delay.",
+                            "format": "int32",
+                            "maximum": 2147483647.0,
                             "minimum": 1.0,
                             "pattern": "\\$\\{.*\\}"
                           }
@@ -2724,7 +2748,7 @@
                         "boolean",
                         "string"
                       ],
-                      "description": "Use a bounded push subscription instead of BasicGet polling. Messages are acknowledged when Read receives them, not after downstream processing. Unread buffered deliveries are requeued on disconnect. False uses polling.",
+                      "description": "Use a bounded push subscription instead of BasicGet polling. Acknowledgements cover reads, not downstream processing. Unread buffered deliveries are requeued on disconnect. False uses polling.",
                       "default": false,
                       "pattern": "\\$\\{.*\\}"
                     },
@@ -2735,6 +2759,17 @@
                       ],
                       "description": "Maximum unacknowledged deliveries and buffered messages in subscription mode. Bounds count, not bytes.",
                       "default": 100,
+                      "maximum": 65535.0,
+                      "minimum": 1.0,
+                      "pattern": "\\$\\{.*\\}"
+                    },
+                    "AcknowledgementBatchSize": {
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "description": "Subscription only. One acknowledges each receipt immediately. A larger value groups receipts up to PrefetchCount. A disconnect before acknowledgement can replay previously read messages. Use only when duplicate receipts are acceptable.",
+                      "default": 1,
                       "maximum": 65535.0,
                       "minimum": 1.0,
                       "pattern": "\\$\\{.*\\}"
@@ -2862,6 +2897,42 @@
                       "format": "int32",
                       "default": 1000,
                       "maximum": 2147483647.0,
+                      "minimum": 1.0,
+                      "pattern": "\\$\\{.*\\}"
+                    },
+                    "AssignedPartition": {
+                      "type": [
+                        "integer",
+                        "null",
+                        "string"
+                      ],
+                      "description": "Read just this partition without group balancing. Leave unset to subscribe to the topic. Use a separate group id or partition for each independent reader. In Batched mode, retry the same offset up to twice if a request expires in the local queue or the coordinator is loading, unavailable or has changed.",
+                      "format": "int32",
+                      "maximum": 2147483647.0,
+                      "minimum": 0.0,
+                      "pattern": "\\$\\{.*\\}"
+                    },
+                    "RetryBackoffMs": {
+                      "type": [
+                        "integer",
+                        "null",
+                        "string"
+                      ],
+                      "description": "Initial client retry backoff in milliseconds for Kafka protocol requests. Longer delays may cover a coordinator change but also delay failures. Leave unset for the client default.",
+                      "format": "int32",
+                      "maximum": 300000.0,
+                      "minimum": 1.0,
+                      "pattern": "\\$\\{.*\\}"
+                    },
+                    "RetryBackoffMaxMs": {
+                      "type": [
+                        "integer",
+                        "null",
+                        "string"
+                      ],
+                      "description": "Maximum client retry backoff in milliseconds. Leave unset for the client default. Allow time for all retries within the reader's poll interval.",
+                      "format": "int32",
+                      "maximum": 300000.0,
                       "minimum": 1.0,
                       "pattern": "\\$\\{.*\\}"
                     },
@@ -4141,6 +4212,18 @@
                   "type": "string",
                   "description": "The name of the publisher"
                 },
+                "CaptureLimit": {
+                  "type": [
+                    "integer",
+                    "null",
+                    "string"
+                  ],
+                  "description": "Keep up to this many completed messages across the entire action. Omit to keep all records. Zero keeps none. I/O, deserialization and policies still run.",
+                  "format": "int32",
+                  "maximum": 2147483647.0,
+                  "minimum": 0.0,
+                  "pattern": "\\$\\{.*\\}"
+                },
                 "DataSourceNames": {
                   "type": [
                     "array",
@@ -4264,7 +4347,7 @@
                     "object",
                     "string"
                   ],
-                  "description": "Determines whether the publisher acts as a chunk publisher",
+                  "description": "Send one chunk per operation. Policies count chunks. RabbitMQ chunks require PublisherConfirms and a chunk-capable Framework.",
                   "pattern": "\\$\\{.*\\}",
                   "required": [
                     "ChunkSize"
@@ -4380,6 +4463,18 @@
                             "format": "uint64",
                             "default": 1000,
                             "maximum": 18446744073709600000.0,
+                            "minimum": 1.0,
+                            "pattern": "\\$\\{.*\\}"
+                          },
+                          "MaxBurstSize": {
+                            "type": [
+                              "integer",
+                              "null",
+                              "string"
+                            ],
+                            "description": "Opt into fixed pacing with a bounded burst. This is the maximum number of overdue policy calls, including the current call, that may proceed together. Omit to keep the existing per-call delay.",
+                            "format": "int32",
+                            "maximum": 2147483647.0,
                             "minimum": 1.0,
                             "pattern": "\\$\\{.*\\}"
                           }
@@ -4668,6 +4763,18 @@
                       "default": false,
                       "pattern": "\\$\\{.*\\}"
                     },
+                    "PublisherChannelCount": {
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "description": "Maximum channels on this publisher connection. The default serializes publishes on one channel. Extra channels open on demand up to the negotiated limit. Use with parallel senders when cross-channel ordering is unnecessary. PublisherConfirms applies to every channel.",
+                      "format": "int32",
+                      "default": 1,
+                      "maximum": 65535.0,
+                      "minimum": 1.0,
+                      "pattern": "\\$\\{.*\\}"
+                    },
                     "ExchangeName": {
                       "type": [
                         "null",
@@ -4881,6 +4988,18 @@
                         "ScramSha512",
                         "OAuthBearer"
                       ]
+                    },
+                    "ManualPollIntervalMessages": {
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "description": "Poll Kafka client events on the sending thread every N messages. Leave at 0 for background polling. Positive values can reduce shutdown time for short runs but defer callbacks during idle periods. Disconnect still flushes outstanding messages and delivery reports.",
+                      "format": "int32",
+                      "default": 0,
+                      "maximum": 2147483647.0,
+                      "minimum": 0.0,
+                      "pattern": "\\$\\{.*\\}"
                     },
                     "LingerMs": {
                       "type": [
@@ -5209,6 +5328,15 @@
                       ],
                       "description": "Send each chunk with a MULTI/EXEC transaction. False uses a pipelined nontransactional batch; partial writes are possible and QaaS does not automatically retry that batch. Every command result is observed in both modes.",
                       "default": true,
+                      "pattern": "\\$\\{.*\\}"
+                    },
+                    "CombineSameKeyWrites": {
+                      "type": [
+                        "boolean",
+                        "string"
+                      ],
+                      "description": "Combine same-key list, set, hash, sorted set or geo writes within each chunk. Requires When.Always and no command flags. Defaults to separate commands. Combining changes command boundaries, partial failure behavior and keyspace notifications.",
+                      "default": false,
                       "pattern": "\\$\\{.*\\}"
                     },
                     "RedisDataType": {
@@ -6064,6 +6192,18 @@
                   "type": "string",
                   "description": "The communication action's name which acts as a unique identifier, used as the name of the communication action's produced input/output"
                 },
+                "CaptureLimit": {
+                  "type": [
+                    "integer",
+                    "null",
+                    "string"
+                  ],
+                  "description": "Keep up to this many completed request and response pairs across the entire action. Omit to keep all records. Zero keeps none. I/O, deserialization and policies still run.",
+                  "format": "int32",
+                  "maximum": 2147483647.0,
+                  "minimum": 0.0,
+                  "pattern": "\\$\\{.*\\}"
+                },
                 "DataSourceNames": {
                   "type": [
                     "array",
@@ -6141,6 +6281,24 @@
                       "pattern": "\\$\\{.*\\}"
                     }
                   }
+                },
+                "StreamInputs": {
+                  "type": [
+                    "boolean",
+                    "string"
+                  ],
+                  "description": "Stream requests without preparing the entire parallel iteration. Earlier requests can be sent before a later input fails.",
+                  "default": false,
+                  "pattern": "\\$\\{.*\\}"
+                },
+                "AsyncRequests": {
+                  "type": [
+                    "boolean",
+                    "string"
+                  ],
+                  "description": "Await HTTP, unary gRPC or Temporal calls. Requires an async-capable transactor. Parallel.Parallelism still limits concurrent requests.",
+                  "default": false,
+                  "pattern": "\\$\\{.*\\}"
                 },
                 "SleepTimeMs": {
                   "type": [
@@ -6324,6 +6482,18 @@
                             "format": "uint64",
                             "default": 1000,
                             "maximum": 18446744073709600000.0,
+                            "minimum": 1.0,
+                            "pattern": "\\$\\{.*\\}"
+                          },
+                          "MaxBurstSize": {
+                            "type": [
+                              "integer",
+                              "null",
+                              "string"
+                            ],
+                            "description": "Opt into fixed pacing with a bounded burst. This is the maximum number of overdue policy calls, including the current call, that may proceed together. Omit to keep the existing per-call delay.",
+                            "format": "int32",
+                            "maximum": 2147483647.0,
                             "minimum": 1.0,
                             "pattern": "\\$\\{.*\\}"
                           }
@@ -14391,6 +14561,15 @@
                       "minimum": 1.0,
                       "pattern": "\\$\\{.*\\}"
                     },
+                    "AllowFractionalTimestamps": {
+                      "type": [
+                        "boolean",
+                        "string"
+                      ],
+                      "description": "Accept fractional Unix seconds from Prometheus. Enable for sub-second resolution or when the collection start time falls between whole seconds. Use decimal notation with at most seven digits of fractional precision.",
+                      "default": false,
+                      "pattern": "\\$\\{.*\\}"
+                    },
                     "ApiKey": {
                       "type": [
                         "null",
@@ -14705,6 +14884,30 @@
                             }
                           }
                         },
+                        "PopBatchSize": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Maximum items removed per Redis LPOP. The default of 1 works with older Redis servers. Larger batches need Redis 6.2 or later and remove the entire batch before deserialization or filtering.",
+                          "format": "int32",
+                          "default": 1,
+                          "maximum": 2147483647.0,
+                          "minimum": 1.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
+                        "PollIntervalMs": {
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "description": "Milliseconds to pause after an empty Redis pop. Zero polls continuously. A positive interval reduces idle requests but can delay a new arrival. The idle timeout still applies.",
+                          "format": "int32",
+                          "default": 0,
+                          "maximum": 2147483647.0,
+                          "minimum": 0.0,
+                          "pattern": "\\$\\{.*\\}"
+                        },
                         "InputDeserialize": {
                           "type": [
                             "object",
@@ -14829,6 +15032,18 @@
                   "description": "The duration the runner will try to request the mocker server instances",
                   "format": "int32",
                   "default": 3000,
+                  "pattern": "\\$\\{.*\\}"
+                },
+                "DiscoveryDurationMs": {
+                  "type": [
+                    "integer",
+                    "null",
+                    "string"
+                  ],
+                  "description": "Time to wait for all instance discovery replies on each attempt. Defaults to RequestDurationMs. A shorter window can exclude slow instances without reducing the command timeout.",
+                  "format": "int32",
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
                   "pattern": "\\$\\{.*\\}"
                 },
                 "RequestRetries": {

@@ -42,7 +42,7 @@ This example sends 10,000 distinct 1 KiB messages, consumes them and checks ever
 
 ### Prepare an isolated project {: #test-project}
 
-Use .NET 10 and a [configured package source](installation.md). In an empty directory create the following four files. If you already use the Runner template, keep its project and entry point and check that it copies the YAML into the application output. Use a compatible package version available on your feed.
+Use .NET 10 and a [configured package source](installation.md). In an empty directory create the following four files. If you already use the Runner template, keep its project and entry point and check that it copies the YAML into the application output. The example uses QaaS.Runner 4.12.0, which brings in QaaS.Framework 1.10.0. Make sure both versions are available on your feed.
 
 `Stress.csproj`
 
@@ -57,7 +57,7 @@ Use .NET 10 and a [configured package source](installation.md). In an empty dire
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="QaaS.Runner" Version="4.11.0" />
+    <PackageReference Include="QaaS.Runner" Version="4.12.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -368,7 +368,7 @@ Alternate the order over several sustained runs. Server GC can increase throughp
 
 ### Compare broker settings {: #compare-settings}
 
-Check the schema for the exact packages in the test project. The optional fields below may be absent from the version in the starter project. Skip an experiment if any of its fields are unavailable. Run both sides with identical versions, independent fresh destinations and the full `CheckDelivery` assertion.
+Check the schema for the exact packages in the test project. Older packages may lack some of the optional fields below. Skip an experiment if any of its fields are unavailable. Run both sides with identical versions, independent fresh destinations and the full `CheckDelivery` assertion.
 
 #### Kafka {: #kafka-bottlenecks}
 
@@ -454,7 +454,7 @@ Assertions:
     AssertionConfiguration: *shape
 ```
 
-This example sets `TimeoutAfter: 0` for its only stage. In Runner 4.11.0 an unconfigured stage waits 2,000 ms **after launching** its actions. That wait can overlap the requests and can dominate short tests. Keep any delay needed for a preceding stage to start listening. Check readiness independently.
+This example sets `TimeoutAfter: 0` for its only stage. In Runner 4.12.0 an unconfigured stage waits 2,000 ms **after launching** its actions. That wait can overlap the requests and can dominate short tests. Keep any delay needed for a preceding stage to start listening. Check readiness independently.
 
 The assertion checks the status, payload, unique IDs and response match index. Each ID equals its zero-based input index in this single iteration. As a negative control, change the expected status in a copy of the built configuration to 201 and replay `assert`. It must fail.
 
