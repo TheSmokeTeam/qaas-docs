@@ -34,7 +34,6 @@ nav:
           - Run a Test: qaas/quickStart/runTest.md
           - Hello-World HTTP: qaas/quickStart/helloWorldHttp.md
           - Action Selection Playbook: qaas/quickStart/actionSelectionPlaybook.md
-          - Stress Testing and Throughput: qaas/quickStart/stressTesting.md
           - Maintainable Tests: qaas/quickStart/makeTestMoreMaintainable.md
           - Debug Failures: qaas/quickStart/debugTestFailure.md
       - Configuration Reference:
@@ -237,6 +236,8 @@ nav:
               - Runner case expansion: qaas/functions/extension-methods-sections/runner-case-expansion.md
               - Session: qaas/functions/extension-methods-sections/session.md
           # qaas-docs-generator end: runner-functions
+      - AI Agent Guides:
+          - Stress Testing and Throughput: qaas/quickStart/stressTesting.md
   - Mocker:
       - General:
           - Introduction: mocker/index.md

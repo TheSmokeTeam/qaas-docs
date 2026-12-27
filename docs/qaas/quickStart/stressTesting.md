@@ -3,10 +3,10 @@ id: qaas.quickstart.stresstesting
 type: how-to
 status: stable
 since: 2.0.0
-last_verified: 2026-12-17
+last_verified: 2026-12-27
 applies_to: [runner]
-keywords: [qaas, stress testing, performance, throughput, latency, Kafka, RabbitMQ, HTTP, gRPC, Temporal, load, parallelism]
-summary: "Build a checked broker workload, measure delivered throughput and tune QaaS Runner for sustained load."
+keywords: [qaas, AI agents, performance tuning, stress testing, performance, throughput, latency, Kafka, RabbitMQ, HTTP, gRPC, Temporal, load, parallelism]
+summary: "AI agent guide for stress testing QaaS Runner. Verify delivery, diagnose bottlenecks and compare one tuning change at a time against a baseline."
 ---
 # Stress testing and throughput
 
@@ -14,6 +14,7 @@ summary: "Build a checked broker workload, measure delivered throughput and tune
 
 Use this guide to find the highest **sustained** rate at which your system delivers complete, correct results. Set the maximum test duration, acceptable error rate, p99 latency and memory budget before starting. Run only against a test environment you control.
 
+- [Tune a workload with an AI agent](stressTesting.md#agent-workflow).
 - [Run a checked Kafka example](stressTesting.md#checked-example) or [switch it to RabbitMQ](stressTesting.md#rabbit-example).
 - [Test HTTP request concurrency](stressTesting.md#http-example) against an echo endpoint.
 - [Measure the load](stressTesting.md#measure-load), then [increase it](stressTesting.md#increase-load).
@@ -21,6 +22,19 @@ Use this guide to find the highest **sustained** rate at which your system deliv
 - [Tune each action and protocol](stressTesting.md#protocol-recipes) with YAML for your target. For CPU-bound runs, [compare .NET garbage collectors](stressTesting.md#server-gc).
 - [Locate the bottleneck](stressTesting.md#find-bottleneck) and [check a long run](stressTesting.md#sustained-run).
 - [Record a reproducible result](stressTesting.md#result-contract) for review and automated comparisons.
+
+## Tune a workload with an AI agent {: #agent-workflow}
+
+Give the agent the current Runner YAML, installed Runner and Framework versions, a test destination and a performance target. Specify the maximum load, duration, p99 latency, error rate and memory use. If the destination or limits are missing, ask for them before generating traffic. When only configuration is available, return a proposed experiment and mark performance as unmeasured.
+
+1. **Establish a baseline.** Check the installed schema and run the unchanged workload in isolation. [Verify delivery](stressTesting.md#verify-run) before increasing load. Keep the payload, delivery guarantees, assertions, host limits and measurement window fixed.
+2. **Choose one change from the evidence.** Use the [bottleneck table](stressTesting.md#find-bottleneck) and [protocol recipes](stressTesting.md#protocol-recipes). For example, if Kafka consumer lag grows, check partition ownership and downstream capacity before adding consumers. Record the exact YAML path, old value, proposed value and expected effect.
+3. **Compare like for like.** [Repeat both cases](stressTesting.md#compare-load) at the same offered rate. Stop at any agreed limit. Drain pending work and reconcile IDs. If both cases meet the target, [raise the rate](stressTesting.md#increase-load) within the approved ceiling to compare sustained capacity.
+4. **Return the evidence.** Include the smallest YAML diff and a [result row](stressTesting.md#result-contract) for each trial. Compare verified messages per second, p99, peak memory and backlog growth. Recommend a change only when repeated passing runs improve the requested metric without violating another limit. Otherwise keep the baseline and name the next measurement.
+
+### Example request for an agent {: #agent-request}
+
+> Review my Kafka test and propose one way to increase sustained delivery. Use the attached configuration and receiver counts. Keep acknowledgements and full ID checks enabled. Explain which measurement supports the change, show the YAML diff and list the conditions that would make you revert it. Wait for the test destination and load limits before running it.
 
 ## Run a checked example {: #checked-example}
 
