@@ -254,6 +254,18 @@ The batch threshold defaults to 1,000 records in batched mode. Try 100 before 1,
 
 The fetch defaults are 1 byte and a maximum wait of 2,000 ms. Requiring 16 KiB can reduce small fetches. A 50 ms broker wait reduces the extra delay at low volume but may increase request count. It does not bound network or broker stalls. Use [several group members](consumers.md#concurrent-consumers) only when keys actually distribute traffic over several partitions. See [assignment and retry limits](consumers.md#consumer-receipts).
 
+#### Reduce commit latency while keeping per-message receipts {: #kafka-commit-latency}
+
+When a topic has queued records and each read still waits, compare the average time per receipt with the client's offset commit latency. Keep `CommitMode: PerMessage` or omit it. Leave `EnableAutoCommit` at its current value. Reducing `FetchWaitMaxMs` cannot remove the synchronous commit.
+
+On an **isolated Apache Kafka 4.1 test cluster** that you administer, compare the default 5 ms [group coordinator write delay](https://kafka.apache.org/41/configuration/broker-configs/#group.coordinator.append.linger.ms) with this setting in the Kafka broker configuration. Keep the QaaS YAML unchanged apart from fresh topic and group names.
+
+```properties
+group.coordinator.append.linger.ms=0
+```
+
+This is a read-only broker setting at runtime. Start the test brokers with the setting and verify the effective value on every broker. It is separate from the publisher's `LingerMs`. The coordinator can respond sooner but has less opportunity to batch writes. Watch broker CPU, write load, other groups' latency and the final offset on each partition. Restore the previous broker configuration after the comparison. If you cannot change the broker, keep the existing receipt semantics or explicitly accept the replay tradeoff of batching.
+
 ### RabbitMQ bounded subscription {: #rabbitmq-bounded-subscription}
 
 ```yaml

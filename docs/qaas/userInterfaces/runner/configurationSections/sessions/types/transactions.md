@@ -649,7 +649,9 @@ Parallel: {Parallelism: 2}
 AsyncRequests: true
 ```
 
-Keep the required `Temporal.ScheduleToCloseTimeoutMs` and transaction `TimeoutMs` unchanged. Increase parallelism only while workers have free slots. Check task queue delay, execution attempts and completed activity IDs. Runner applies a fresh local timeout to result retrieval after acceptance. A failed local wait can leave work running remotely. Inspect its state before replay. Include [S3 transfers](transactions.md#temporal-storage) when measuring large payloads.
+Use `AsyncRequests: true` only with a Framework.Protocols package that exposes a public `TransactAsync` on `TemporalProtocol`. Framework 1.9.1 supports shared configuration but requires synchronous calls, so omit `AsyncRequests` with that version.
+
+Keep the required `Temporal.ScheduleToCloseTimeoutMs` and transaction `TimeoutMs` unchanged. Increase parallelism only while workers have free slots. Check task queue delay, execution attempts and completed activity IDs. Runner applies a fresh local timeout to result retrieval after acceptance. A failed local wait can leave work running remotely. Inspect its state before replay. Include serialization and [S3 transfers](transactions.md#temporal-storage) for both the input and any shared configuration on every call.
 
 ## See also {: #see-also}
 
