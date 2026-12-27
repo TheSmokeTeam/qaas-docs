@@ -14,7 +14,7 @@ summary: "Publishers are communication actions that send data to the system. Eve
 
 Publishers are communication actions that send data to the system. Every publisher creates an `Input` in `SessionData` with its own name.
 
-At runtime a publisher resolves the configured data source names and patterns, serializes each generated data item when a serializer is configured, sends the payload through the selected protocol, and records the original item as session `Input`. Publishers can run in a fixed number of iterations or loop mode, sleep between iterations, run supported sends in parallel, and stop early when the policy chain returns false.
+At runtime a publisher resolves the configured data source names and patterns, serializes each generated data item when a serializer is configured, sends the payload through the selected protocol, and records the original item as session `Input`. Publishers can run in a fixed number of iterations or loop mode, pause after each iteration, run supported sends in parallel, and stop early when the policy chain returns false.
 
 Use this page for behavior and YAML shape. The same action can be built in C# with the [PublisherBuilder API](../../../../../../qaas/functions/builders/publishers.md); that page is the function reference for the code-first surface.
 
@@ -99,11 +99,11 @@ static SessionBuilder CreateKafkaStressSession(
 }
 ```
 
-The rate is shared by the action's workers; it is not 5,000 sends/s per worker. `Loop: true` repeats the selected source until a stop policy fires. `Iterations` instead specifies a finite number of source passes, and `SleepTimeMs` sleeps between passes, not between messages. An empty loop input performs no operations and therefore does not reach policy evaluation; provide a nonempty source. A timeout policy is checked after operations; it does not cancel an in-flight network call or flush. Omit `LoadBalance` for a capacity test with no configured pacing, and retain a finite source/iteration count or stopping policy. Start with one worker and increase gradually while measuring delivered records and resource use. Kafka `Send` enqueues, so include disconnect/flush and broker/readback verification when measuring delivery throughput.
+The rate is shared by the action's workers; it is not 5,000 sends/s per worker. `Loop: true` repeats the selected source until a stop policy fires. `Iterations` instead specifies a finite number of source passes, and `SleepTimeMs` pauses after each pass, including the last. An empty loop input performs no operations and therefore does not reach policy evaluation; provide a nonempty source. A timeout policy is checked after operations; it does not cancel an in-flight network call or flush. Omit `LoadBalance` for a capacity test with no configured pacing, and retain a finite source/iteration count or stopping policy. Start with one worker and increase gradually while measuring delivered records and resource use. Kafka `Send` enqueues, so include disconnect/flush and broker/readback verification when measuring delivery throughput.
 
 ### Chunk publishing and byte budgets {: #chunk-stress-example}
 
-Runner requires `Chunk.ChunkSize` for Redis, MongoDB, Elasticsearch, Oracle and SQL Server publishers. PostgreSQL supports either singular sends or chunks. Kafka, RabbitMQ, S3, SFTP and socket publishers use singular sends and do not accept `Chunk`. `Parallel` still counts worker operations, but each operation sends a chunk. A fixed chunk of 100 items at 100 operations/s targets about 10,000 items/s. Chunk-publisher count and rate policies count chunks; consumer policies count yielded items.
+Runner requires `Chunk.ChunkSize` for Redis, MongoDB, Elasticsearch, Oracle and SQL Server publishers. PostgreSQL supports either singular sends or chunks. RabbitMQ supports [confirmed chunks](publishers.md#confirmed-chunks) in compatible versions. Kafka, S3, SFTP and socket publishers use singular sends and do not accept `Chunk`. `Parallel` still counts worker operations, but each operation sends a chunk. A fixed chunk of 100 items at 100 operations/s targets about 10,000 items/s. Chunk-publisher count and rate policies count chunks; consumer policies count yielded items.
 
 This PostgreSQL session uses one connection sequentially, a reusable structured source named `Rows`, and at most 100 bodies or 4 MiB of serialized bodies per chunk. The table must already exist with columns matching the source:
 
@@ -182,7 +182,7 @@ KafkaTopic: {}
 
 ## Redis {: #redis}
 
-Publishes chunks of byte payloads to Redis with one Redis command per item, using a transaction by default or a configured pipeline. The configured `RedisDataType` selects the command: string set, list left or right push, set add, hash set, sorted set add, or geo add. Item metadata supplies the key and any required hash field, sorted-set score, or geo coordinates.
+Publishes chunks of byte payloads to Redis in a transaction by default or in a configured pipeline. Each item uses its own command unless [same-key combining](publishers.md#sender-options) applies. The configured `RedisDataType` selects the command: string set, list left or right push, set add, hash set, sorted set add, or geo add. Item metadata supplies the key and any required hash field, sorted-set score, or geo coordinates.
 
 **Table Property Path** - `Sessions[].Publishers[].Redis`
 
@@ -320,7 +320,7 @@ Worker count, batching and protocol options control concurrency, latency, orderi
 
 The rate policy uses fractional milliseconds with the standard timer. Custom `ITimer` implementations can implement `IHighResolutionTimer` to supply fractional elapsed milliseconds. CPU contention, operating-system scheduling and protocol latency can lower the attained rate. Sub-millisecond pacing uses a short spin and costs CPU.
 
-The worker limit controls active publisher or transaction operations, with no speculative input buffer in that loop. Transactions materialize parallel input before executing their workers. Runner retains session data for assertions; neither worker limits, streaming reads nor chunk byte budgets impose a total process-memory limit.
+The worker limit controls active publisher or transaction operations, with no speculative input buffer in that loop. By default, transactions materialize parallel input before executing their workers. Runner retains session data for assertions; neither worker limits, streaming reads nor chunk byte budgets impose a total process-memory limit.
 
 For large messages, reduce worker count, chunk size and prefetch to limit concurrent payload buffers. Use `DataFilter` to retain only assertion-relevant fields; source data and other retained objects still consume memory.
 
@@ -329,7 +329,7 @@ For large messages, reduce worker count, chunk size and prefetch to limit concur
 | Publisher | Concurrency and batching | Configuration and delivery semantics |
 | --- | --- | --- |
 | Kafka | Share the action's producer; start with one worker and increase only when measured delivery benefits | `LingerMs` and `BatchSize` control producer batching; `CompressionType` controls compression. `Acks`, `EnableIdempotence` and `MaxInFlight` define delivery/ordering constraints. `Send` enqueues. Nullable options use Kafka client defaults when omitted. |
-| RabbitMQ | Shared-channel sends are serialized; independent actions have independent channels | `ValidateTopologyOnEveryOperation` defaults to `true`; `false` validates a named exchange once at connection. `PublisherConfirms` defaults to `false`; `true` waits for confirms. Durability and message persistence are separate settings. |
+| RabbitMQ | Sends are serialized per channel. Independent actions have independent channels | `ValidateTopologyOnEveryOperation` defaults to `true`; `false` validates a named exchange once at connection. `PublisherConfirms` defaults to `false`; `true` waits for confirms. Durability and message persistence are separate settings. |
 | Redis | Use chunks; `Redis.BatchSize` does not partition sends | `UseTransactions` defaults to `true` for MULTI/EXEC; `false` uses a pipeline. Command results are observed. A command error fails the action without replaying successful sibling commands. |
 | PostgreSQL | Keep one action sequential; untyped chunks use COPY | `ParameterizeRows: true` binds singular INSERT values as data. A nonempty `ColumnTypes` selects transactional row inserts for chunks. |
 | SQL Server | Keep one action sequential; untyped chunks use SqlBulkCopy | A nonempty `ColumnTypes` selects row inserts. Budget for the DataTable and provider buffers in addition to body bytes. |
@@ -361,6 +361,178 @@ OracleSqlTable:
 ```
 
 Typed Oracle chunks bind every value as data and execute row inserts within a transaction. The configured CLOB column uses an Oracle LOB parameter. Select the native bulk path by omitting `ColumnTypes` when its type support and semantics fit the workload. `ParameterizeRows` controls singular INSERTs exposed by Framework SQL APIs; it does not select the Runner Oracle chunk path.
+
+### Limit retained messages {: #publisher-retention}
+
+For a [stress test](../../../../../quickStart/stressTesting.md), check that your installed Runner schema contains `CaptureLimit` before using it. Set it on the publisher, alongside `DataSourceNames`. Omit it to retain all messages. A non-negative value limits the number of completed **messages** kept across all iterations, including messages inside chunks. Zero retains none. It does not stop sends or disable policies.
+
+The limit affects live readers, stored session input, later data sources and assertions. With parallel workers the first completions may differ from the first generated IDs. Use an independent receiver to check the entire stream. At `Information` level the action reports processed and captured counts when it completes.
+
+### Confirm RabbitMQ messages in chunks {: #confirmed-chunks}
+
+With a compatible Runner and Framework, set `PublisherConfirms: true` on `RabbitMq` and add `Chunk` to the publisher. Start with [the checked queue example](../../../../../quickStart/stressTesting.md#compare-settings). Omit `Chunk` for ordinary single-message sends. Older versions reject chunks for RabbitMQ.
+
+On an ordinary single-channel send, RabbitMQ.Client can add confirmation or tracing fields to the supplied headers. Do not depend on those fields for business IDs. With chunks or multiple publishing channels, each publish uses a private copy of the header dictionary to keep outstanding messages independent. Set a unique message ID before sending and verify it at the consumer.
+
+Each worker uses one channel for the entire chunk. The publisher issues messages in order and waits for up to 128 outstanding confirmations at a time. A named exchange with `ValidateTopologyOnEveryOperation: true` keeps a separate declaration and confirmation for each message. Only turn off per-message topology validation if checking the exchange once at connection is sufficient.
+
+A rejected or returned message fails the chunk. Already published messages may still arrive. The sender does not replay the chunk. Reconcile IDs before a retry. Count and rate policies count chunks. Use `Chunk.MaxBytes` to bound serialized payloads and measure the latency of waiting for a chunk to fill.
+
+### Tune an individual sender {: #sender-options}
+
+Use the following options only when present in your installed protocol schema.
+
+| Option | When to try it | Effect and limit |
+|---|---|---|
+| `KafkaTopic.ManualPollIntervalMessages` | Measure short producer runs with many clients. Try 32 against the default of 0. | Zero leaves background polling enabled. A positive interval polls client events on a sending thread after that many accepted messages. Idle producers can delay callbacks. Disconnect still flushes. Keep delivery error reporting and check final completion. |
+| `RabbitMq.PublisherChannelCount` | Multiple workers wait for publisher confirmations. Try 4 channels with `Parallel.Parallelism: 4` on the same publisher. | Defaults to one. Additional channels open on demand up to the negotiated limit. Sends remain exclusive per channel and `PublisherConfirms` applies to each channel. Cross-channel ordering is not guaranteed. |
+| `Redis.CombineSameKeyWrites` | Use a chunk of list pushes, hash fields, set members, sorted set entries or geo points with one key. | Off by default. Requires `When: Always` and no command flags. Mixed keys and string sets keep individual commands. A combined operation changes keyspace notifications, interleaving and partial failure behavior. |
+
+### Size PostgreSQL writes {: #postgresql-writes}
+
+For `PostgreSqlTable`, compare one row at a time with `Chunk.ChunkSize: 32` and then 128. With no `ColumnTypes`, chunks use PostgreSQL `COPY`. With explicit column types, the publisher binds each row in a transaction. Keep the mode that matches your data and error handling requirements. Test nulls, delimiters and the actual field types before increasing the batch size.
+
+One publisher has one database connection. In compatible Framework versions, workers can prepare rows concurrently, but only one write uses that connection at a time. Start with one worker. To measure concurrent database writes, use separate publishers with distinct input ranges and sufficient connections. Reconcile the primary keys and payloads after each run.
+
+## Tune publishers by protocol {: #tuning-recipes}
+
+Merge one fragment into a working `Sessions[].Publishers[]` item. Keep the existing data source, connection, destination and delivery requirements. Merge nested keys and avoid duplicate YAML keys. Check that your installed schema supports each option. These are starting points for a measurement.
+
+Omit `Parallel` to keep one sender active. Compare one change at a time using the same payloads. A rate or count policy on a chunk publisher counts **chunks**. Measure actual records per chunk, including the shorter final chunk. `Chunk.MaxBytes` is optional. It limits serialized body bytes per chunk and rejects a single body above the limit. Include envelopes, copies, concurrent sends and retained history in your memory budget.
+
+### Kafka with producer batching {: #tune-kafkatopic}
+
+```yaml
+KafkaTopic:
+  LingerMs: 5
+  BatchSize: 131072
+  ReportDeliveryErrors: true
+```
+
+Keep one producer busy before adding workers. Compare a 5 ms batching delay and a 128 KiB batch target with the client defaults, which apply when both fields are omitted. Larger batches can raise latency and memory use. Check broker offsets after flush. Enqueued sends can still fail. Delivery error reporting is off by default.
+
+For ordered retries within a partition, test `Acks: All` with `EnableIdempotence: true` and `MaxInFlight: 5` together. Omission uses the client configuration. Keep a stable partition key, send sequentially and check sequence numbers per partition. Idempotence does not deduplicate independent runs. See [batching and flush](publishers.md#kafka-delivery-and-batching-example) and [manual polling](publishers.md#sender-options).
+
+#### Handle a full Kafka producer queue {: #kafka-queue-pressure}
+
+If you see `Local_QueueFull`, check whether the broker can drain the backlog. Runner defaults to `QueueBufferingMaxMessages: 100000` and `QueueBufferingMaxKbytes: 1048576` per producer. Both limits apply. If a short burst hits the message limit and there is spare memory, try this change under the same publisher.
+
+```yaml
+KafkaTopic:
+  QueueBufferingMaxMessages: 300000
+```
+
+Compare queue-full warnings, working set, final flush time and confirmed deliveries at the receiver. A larger queue can absorb bursts but costs memory and can delay shutdown. It cannot fix a sustained deficit at the broker. Revert if the queue never filled or lag continues to grow.
+
+Keep `MessageSendMaxRetries: 10` and `MessageSendRetriesIntervalMs: 1000` at their defaults during this comparison. Despite its name, the first field counts **total attempts** to enqueue a record. The second sets the pause between attempts in milliseconds. Shorter pauses can exhaust the attempts before space becomes available. These settings do not retry an asynchronous delivery failure. See [how to isolate publisher and consumer costs](../../../../../quickStart/stressTesting.md#kafka-bottlenecks).
+
+### RabbitMQ with publisher confirms {: #tune-rabbitmq}
+
+```yaml
+Chunk: {ChunkSize: 32, MaxBytes: 1048576}
+RabbitMq:
+  PublisherConfirms: true
+  ValidateTopologyOnEveryOperation: false
+```
+
+Keep one channel and compare confirmed single sends with 32 and 128 messages per chunk. Confirms default to off. The chunk path requires confirms. For a named exchange, disabling the default per-send check lets confirms overlap and delays detection of topology changes. Keep validation enabled if the topology can change during a run. A confirm does not prove consumption. Check routing, returned messages and the full set of received IDs. If ordering across channels is unnecessary, try [more channels](publishers.md#sender-options) after [sizing the confirm window](publishers.md#confirmed-chunks).
+
+### Redis list writes to one key {: #tune-redis}
+
+```yaml
+Chunk: {ChunkSize: 64}
+Redis:
+  RedisDataType: ListRightPush
+  CombineSameKeyWrites: true
+```
+
+Start with the default `UseTransactions: true`. Compare individual pushes with a combined command for one key. Combining is off by default and changes notification and partial failure boundaries. Verify the stored list order. For independent writes, test `UseTransactions: false` separately to pipeline commands. Other clients can then interleave operations. With transactions, `Retries` defaults to one total attempt. A higher value can repeat a list push when the EXEC reply is lost. A pipeline or a command error after a successful EXEC does not trigger that retry. Reconcile successful writes before resubmitting. See [eligible operations](publishers.md#sender-options).
+
+### PostgreSQL COPY {: #tune-postgresqltable}
+
+```yaml
+Chunk: {ChunkSize: 128}
+PostgreSqlTable:
+  CommandTimeoutSeconds: 30
+```
+
+Compare the default single-row path with COPY chunks of 32 and 128. Keep the 30-second command timeout and omit `ColumnTypes` for native bulk writes. Explicit types select transactional row inserts. Check escaping, nulls and rollback with a bad row. See [connection sharing](publishers.md#postgresql-writes).
+
+### SQL Server bulk copy {: #tune-mssqltable}
+
+```yaml
+Chunk: {ChunkSize: 128}
+MsSqlTable:
+  IsUDTInsertion: false
+```
+
+Use a regular table, one worker and no `ColumnTypes`. Keep the default UDT flag off for that table. Compare 32 and 128 rows per required chunk, including the cost of building the in-memory table. Keep user-defined types on their appropriate path. Verify constraints, generated values and the rows that survived a failure before replay.
+
+### Oracle bulk copy {: #tune-oraclesqltable}
+
+```yaml
+Chunk: {ChunkSize: 64}
+OracleSqlTable:
+  CommandTimeoutSeconds: 30
+```
+
+Start with one worker and a required chunk of 16 rows, then try 64. Keep the default command timeout. Omit `ColumnTypes` where the provider supports the target types. Check round trips for non-ASCII text and nulls. For large LOBs use [typed inserts](publishers.md#oracle-large-singular-payload-example) and reduce the chunk size to bound buffer use.
+
+### MongoDB inserts {: #tune-mongodbcollection}
+
+```yaml
+Chunk: {ChunkSize: 64}
+MongoDbCollection:
+  IsOrdered: false
+```
+
+Measure the required chunk at 16 and 64 documents with the same write concern. Keep `IsOrdered: true` (the default) when a failure must stop subsequent inserts in that batch. Use unordered writes only for independent documents. They can complete out of order and continue after an error. Reconcile document IDs before retrying. Keep validation enabled.
+
+Benchmark with the same .NET culture as your load generators. The MongoDB driver parses JSON integers using the current culture. If either numeric sign differs from `+` or `-`, QaaS uses the driver parser for the whole document. Include negative values in the test and check stored BSON types and rejected writes. Changing culture can change which documents the driver accepts.
+
+If your generator already returns `BsonDocument`, try `UseBsonDocumentDirectly: true` under `MongoDbCollection` (default `false`). It clones the document and skips JSON conversion. This can change stored types and uses memory for the copy. Other body types still use JSON. Leave `BypassDocumentValidation` unset to keep the server default.
+
+### Elasticsearch bulk indexing {: #tune-elasticindex}
+
+```yaml
+Chunk: {ChunkSize: 128, MaxBytes: 2097152}
+ElasticIndex:
+  RequestTimeoutMs: 30000
+```
+
+Size the required `Chunk` for a single bulk request. Keep the default 30-second timeout. Compare 32 and 128 documents at the same byte limit and monitor indexing rejections and refresh lag. `ElasticIndex.BatchSize` and `PublishAsync` do not change this bulk call. A bulk error can leave individual documents indexed. Check the actual IDs before resubmitting.
+
+### S3 object uploads {: #tune-s3bucket}
+
+```yaml
+Parallel: {Parallelism: 4}
+S3Bucket:
+  Prefix: load/run-42/
+```
+
+Start sequentially and compare two and four simultaneous object uploads. The prefix defaults to empty. Choose a fresh one per run and action because the default numeric names restart with the generator. Runner also prepends `Prefix` to a nonempty `MetaData.Storage.Key`. Keep those keys unique within the run. Expect unordered completion. Track retry attempts and compare object checksums. Allow memory for at least one full body per active upload.
+
+### SFTP file uploads {: #tune-sftp}
+
+```yaml
+Sftp:
+  UploadBufferSize: 65536
+  Prefix: run42-
+```
+
+Compare the SSH.NET default buffer (option omitted) with 64 KiB on representative large files. Measure transfer time and memory per connection. One client serializes uploads. For simultaneous transfers use separate publishers. The prefix defaults to empty and applies only to generated names. An explicit `MetaData.Storage.Key` bypasses it. Use disjoint file paths or unique keys to prevent overwrites. Verify final lengths and checksums after an interruption before rewriting files.
+
+### TCP sends {: #tune-socket}
+
+```yaml
+Socket:
+  ProtocolType: Tcp
+  SocketType: Stream
+  BufferSize: 262144
+  NagleAlgorithm: false
+```
+
+On a TCP stream compare the default 64 KiB buffer with 256 KiB for large writes. Keep the default disabled Nagle algorithm for latency-sensitive small messages. Measure packet count and tail latency before enabling it. Use one sender for ordering and verify application framing at the peer. A completed send only confirms local acceptance. For UDP keep one application message per datagram and measure loss and reordering.
 
 ## See also {: #see-also}
 

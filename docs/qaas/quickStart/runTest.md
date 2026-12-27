@@ -42,3 +42,4 @@ allure serve
 - [Write a test in code](writeTestCode.md)
 - [`run` command](../userInterfaces/runner/commands/run.md)
 - [Debug test failure](debugTestFailure.md)
+- [Stress testing and throughput](stressTesting.md)
