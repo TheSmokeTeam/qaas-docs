@@ -28,8 +28,8 @@ allure serve
 
 ## See also
 
-- [Stress testing and throughput](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/index.md)
 - [Write a test in YAML](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/writeTestYaml/index.md)
 - [Write a test in code](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/writeTestCode/index.md)
 - [`run` command](https://TheSmokeTeam.github.io/qaas-docs/qaas/userInterfaces/runner/commands/run/index.md)
 - [Debug test failure](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/debugTestFailure/index.md)
+- [Stress testing and throughput](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/index.md)

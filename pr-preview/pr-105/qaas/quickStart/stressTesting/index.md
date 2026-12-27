@@ -4,6 +4,7 @@
 
 Use this guide to find the highest **sustained** rate at which your system delivers complete, correct results. Set the maximum test duration, acceptable error rate, p99 latency and memory budget before starting. Run only against a test environment you control.
 
+- [Tune a workload with a coding assistant](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#tuning-workflow).
 - [Run a checked Kafka example](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#checked-example) or [switch it to RabbitMQ](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#rabbit-example).
 - [Test HTTP request concurrency](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#http-example) against an echo endpoint.
 - [Measure the load](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#measure-load), then [increase it](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#increase-load).
@@ -12,13 +13,26 @@ Use this guide to find the highest **sustained** rate at which your system deliv
 - [Locate the bottleneck](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#find-bottleneck) and [check a long run](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#sustained-run).
 - [Record a reproducible result](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#result-contract) for review and automated comparisons.
 
+## Tune a workload with a coding assistant
+
+Give the assistant the current Runner YAML, installed Runner and Framework versions, a test destination and a performance target. Specify the maximum load, duration, p99 latency, error rate and memory use. If the destination or limits are missing, ask for them before generating traffic. When only configuration is available, return a proposed experiment and mark performance as unmeasured.
+
+1. **Establish a baseline.** Check the installed schema and run the unchanged workload in isolation. [Verify delivery](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#verify-run) before increasing load. Keep the payload, delivery guarantees, assertions, host limits and measurement window fixed.
+1. **Choose one change from the evidence.** Use the [bottleneck table](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#find-bottleneck) and [protocol recipes](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#protocol-recipes). For example, if Kafka consumer lag grows, check partition ownership and downstream capacity before adding consumers. Record the exact YAML path, old value, proposed value and expected effect.
+1. **Compare like for like.** [Repeat both cases](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#compare-load) at the same offered rate. Stop at any agreed limit. Drain pending work and reconcile IDs. If both cases meet the target, [raise the rate](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#increase-load) within the approved ceiling to compare sustained capacity.
+1. **Return the evidence.** Include the smallest YAML diff and a [result row](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/stressTesting/#result-contract) for each trial. Compare verified messages per second, p99, peak memory and backlog growth. Recommend a change only when repeated passing runs improve the requested metric without violating another limit. Otherwise keep the baseline and name the next measurement.
+
+### Example tuning request
+
+> Review my Kafka test and propose one way to increase sustained delivery. Use the attached configuration and receiver counts. Keep acknowledgements and full ID checks enabled. Explain which measurement supports the change, show the YAML diff and list the conditions that would make you revert it. Wait for the test destination and load limits before running it.
+
 ## Run a checked example
 
 This example sends 10,000 distinct 1 KiB messages, consumes them and checks every ID and byte. It accepts out-of-order delivery. It fails on missing, duplicate, unexpected or changed messages. It exercises the generator, Runner, the broker, storage and assertion replay. For a service test, send to the service's input, read its output and adapt the assertion to its contract.
 
 ### Prepare an isolated project
 
-Use .NET 10 and a [configured package source](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/installation/index.md). In an empty directory create the following four files. If you already use the Runner template, keep its project and entry point and check that it copies the YAML into the application output. Use a compatible package version available on your feed.
+Use .NET 10 and a [configured package source](https://TheSmokeTeam.github.io/qaas-docs/qaas/quickStart/installation/index.md). In an empty directory create the following four files. If you already use the Runner template, keep its project and entry point and check that it copies the YAML into the application output. The example uses QaaS.Runner 4.12.0, which brings in QaaS.Framework 1.10.0. Make sure both versions are available on your feed.
 
 `Stress.csproj`
 
@@ -33,7 +47,7 @@ Use .NET 10 and a [configured package source](https://TheSmokeTeam.github.io/qaa
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="QaaS.Runner" Version="4.11.0" />
+    <PackageReference Include="QaaS.Runner" Version="4.12.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -344,7 +358,7 @@ Alternate the order over several sustained runs. Server GC can increase throughp
 
 ### Compare broker settings
 
-Check the schema for the exact packages in the test project. The optional fields below may be absent from the version in the starter project. Skip an experiment if any of its fields are unavailable. Run both sides with identical versions, independent fresh destinations and the full `CheckDelivery` assertion.
+Check the schema for the exact packages in the test project. Older packages may lack some of the optional fields below. Skip an experiment if any of its fields are unavailable. Run both sides with identical versions, independent fresh destinations and the full `CheckDelivery` assertion.
 
 #### Kafka
 
@@ -430,7 +444,7 @@ Assertions:
     AssertionConfiguration: *shape
 ```
 
-This example sets `TimeoutAfter: 0` for its only stage. In Runner 4.11.0 an unconfigured stage waits 2,000 ms **after launching** its actions. That wait can overlap the requests and can dominate short tests. Keep any delay needed for a preceding stage to start listening. Check readiness independently.
+This example sets `TimeoutAfter: 0` for its only stage. In Runner 4.12.0 an unconfigured stage waits 2,000 ms **after launching** its actions. That wait can overlap the requests and can dominate short tests. Keep any delay needed for a preceding stage to start listening. Check readiness independently.
 
 The assertion checks the status, payload, unique IDs and response match index. Each ID equals its zero-based input index in this single iteration. As a negative control, change the expected status in a copy of the built configuration to 201 and replay `assert`. It must fail.
 
